@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Affiliate;
+use App\Services\AffiliatePortal\PortalAccountService;
 use App\Support\LandingContent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -39,7 +40,9 @@ class AffiliateController extends Controller
 
     public function store(Request $request)
     {
-        Affiliate::create($this->validated($request));
+        $data = $this->validated($request);
+        $login = PortalAccountService::validate($request);
+        PortalAccountService::save(Affiliate::create($data), $login);
 
         return redirect()->route('admin.affiliates.index')->with('success', 'Affiliate created — the landing page and application links are ready to share.');
     }
@@ -51,7 +54,10 @@ class AffiliateController extends Controller
 
     public function update(Request $request, Affiliate $affiliate)
     {
-        $affiliate->update($this->validated($request, $affiliate));
+        $data = $this->validated($request, $affiliate);
+        $login = PortalAccountService::validate($request, $affiliate);
+        $affiliate->update($data);
+        PortalAccountService::save($affiliate, $login);
 
         return redirect()->route('admin.affiliates.index')->with('success', 'Affiliate updated.');
     }

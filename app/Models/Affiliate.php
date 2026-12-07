@@ -11,7 +11,7 @@ class Affiliate extends Model
     /**
      * Slugs that collide with application routes and can never be used as referral links.
      */
-    public const RESERVED_SLUGS = ['admin', 'affiliate', 'upload', 'php', 'up', 'horizon', 'login', 'logout', 'api', 'storage', 'build'];
+    public const RESERVED_SLUGS = ['admin', 'affiliate', 'upload', 'php', 'up', 'horizon', 'login', 'logout', 'api', 'storage', 'build', 'portal'];
 
     /**
      * Options of Pipedrive's deal "Source channel" field. Labels must match Pipedrive exactly:
