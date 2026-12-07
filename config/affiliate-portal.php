@@ -33,6 +33,9 @@ return [
         'timezone' => env('GHL_TIMEZONE', 'America/New_York'),
     ],
 
+    // Pipedrive Scheduler booking link shown on Book a call (https://<company>.pipedrive.com/scheduler/...)
+    'scheduler_url' => env('PIPEDRIVE_SCHEDULER_URL'),
+
     // [TODO] Real account-executive details. Shown on My deals, Book a call and Support.
     'rep' => [
         'name' => env('AFFILIATE_PORTAL_REP_NAME', '[Rep Name]'),
