@@ -287,8 +287,6 @@
                     <img src="{{ asset('images/dps-payments-logo.png') }}" alt="DPS Payments" class="footer-logo">
                 </div>
                 @php
-                    // Affiliate traffic shows only the affiliate's own details; the company
-                    // phone and email are used only when there is no affiliate.
                     $footerPhone = $affiliate ? $affiliate->phone : \App\Support\Phone::COMPANY;
                     $footerEmail = $affiliate ? $affiliate->email : 'info@dpspayments.com';
                 @endphp
