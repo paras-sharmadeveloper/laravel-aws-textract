@@ -56,8 +56,8 @@ class CommissionSync
             return false;
         }
 
-        $portalDeal = Deal::where('pipedrive_deal_id', $pipedriveId)->first();
-        $affiliateId = $portalDeal?->affiliate_id ?: $this->affiliateId($data);
+        $portalDeal = Deal::withTrashed()->where('pipedrive_deal_id', $pipedriveId)->first();
+        $affiliateId = $portalDeal?->affiliate_id ?: $this->affiliateIdFor($data);
 
         if (!$affiliateId) {
             return false;
@@ -93,7 +93,8 @@ class CommissionSync
         return true;
     }
 
-    private function affiliateId(array $data): ?int
+    /** The portal affiliate whose email matches the deal's "Affiliate" person. */
+    public function affiliateIdFor(array $data): ?int
     {
         $key = $this->api->fieldKey(config('affiliate-portal-pipedrive.fields.affiliate'));
         $person = $key ? ($data[$key] ?? null) : null;

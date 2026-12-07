@@ -1,0 +1,192 @@
+<?php
+
+namespace Tests\Feature\AffiliatePortal;
+
+use App\Models\AffiliatePortal\Commission;
+use App\Models\AffiliatePortal\Deal;
+use App\Models\Lead;
+use App\Services\AffiliatePortal\LeadDeals;
+use App\Services\AffiliatePortal\Pipedrive\DealImporter;
+use App\Services\AffiliatePortal\Pipedrive\DealPuller;
+use App\Services\AffiliatePortal\Pipedrive\DealPusher;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+
+/** Merchants deals in Pipedrive (open and won) show on the matching affiliate's My deals board. */
+class PipedriveImportTest extends PortalTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'affiliate-portal-pipedrive.enabled' => true,
+            'services.pipedrive.base_url' => 'https://acme.pipedrive.com/v1',
+            'services.pipedrive.api_key' => 'test-token',
+        ]);
+    }
+
+    private function pdDeal(int $id, array $overrides = []): array
+    {
+        return array_replace([
+            'id' => $id,
+            'title' => "Deal $id",
+            'status' => 'open',
+            'pipeline_id' => 9,
+            'stage_id' => 93,
+            'add_time' => '2026-11-01 15:00:00',
+            'stage_change_time' => '2026-11-10 15:00:00',
+            'won_time' => null,
+            'org_id' => ['name' => "Taqueria $id", 'value' => 700 + $id, 'address' => '5 Main St, Queens, NY'],
+            'person_id' => ['name' => 'Rosa Diaz', 'value' => 800 + $id,
+                'email' => [['value' => 'rosa@example.com', 'primary' => true]], 'phone' => [['value' => '(646) 555-0123', 'primary' => true]]],
+            'affkey' => ['name' => 'Jane Doe', 'value' => 501, 'email' => [['value' => 'JaneDoe@Example.com', 'primary' => true]]],
+            'fundkey' => 50000,
+            'commkey' => 1500,
+        ], $overrides);
+    }
+
+    /** $open / $won: the /deals lists; $single: answers for /deals/{id}. */
+    private function fake(array $open = [], array $won = [], array $single = []): void
+    {
+        // Start clean: an earlier fake would otherwise answer first
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(function (Request $r) use ($open, $won, $single) {
+            $path = parse_url($r->url(), PHP_URL_PATH);
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return match (true) {
+                str_contains($path, '/dealFields') => Http::response(['data' => [
+                    ['key' => 'affkey', 'name' => 'Affiliate'], ['key' => 'fundkey', 'name' => 'Funding'], ['key' => 'commkey', 'name' => 'Affiliate Commission'],
+                ]]),
+                $path === '/v1/deals' => Http::response(['data' => ($q['status'] ?? '') === 'won' ? $won : $open,
+                    'additional_data' => ['pagination' => ['more_items_in_collection' => false]]]),
+                (bool) preg_match('#/deals/(\d+)$#', $path, $m) => Http::response(['data' => $single[(int) $m[1]] ?? null]),
+                default => Http::response(['error' => 'unexpected ' . $path], 500),
+            };
+        });
+    }
+
+    public function test_open_and_won_merchants_deals_come_in_for_the_affiliate_matched_by_email(): void
+    {
+        $account = $this->signIn();
+        $this->fake(
+            open: [$this->pdDeal(1), $this->pdDeal(2, ['stage_id' => 77]), $this->pdDeal(3, ['pipeline_id' => 3])],
+            won: [$this->pdDeal(4, ['status' => 'won', 'won_time' => '2026-11-20 15:00:00'])],
+        );
+
+        $seen = app(DealPuller::class)->importAll();
+
+        $this->assertEqualsCanonicalizing([1, 2, 4], $seen);
+        $deals = Deal::orderBy('pipedrive_deal_id')->get()->keyBy('pipedrive_deal_id');
+        $this->assertCount(3, $deals);
+        $this->assertSame('app_out', $deals[1]->stage);
+        $this->assertSame('docs_in', $deals[2]->stage, 'Deal In shows as Docs In');
+        $this->assertSame('funded', $deals[4]->stage);
+        $this->assertSame($account->affiliate_id, $deals[1]->affiliate_id);
+        $this->assertSame(DealImporter::SOURCE, $deals[1]->source);
+        $this->assertSame('Taqueria 1', $deals[1]->business_name);
+        $this->assertSame(['Rosa', 'Diaz', 'rosa@example.com', '6465550123'], [$deals[1]->owner_first_name, $deals[1]->owner_last_name, $deals[1]->owner_email, $deals[1]->owner_phone]);
+        $this->assertSame('2026-11-01', $deals[1]->created_at->toDateString());
+
+        // The won deal brings its commission, tied to the card
+        $this->assertSame($deals[4]->id, Commission::where('pipedrive_deal_id', 4)->value('portal_deal_id'));
+
+        $this->get(route('portal.deals.index'))->assertOk()->assertSee('Taqueria 1')->assertSee('Taqueria 4')->assertDontSee('Taqueria 3');
+
+        // Running again adds nothing
+        app(DealPuller::class)->importAll();
+        $this->assertSame(3, Deal::count());
+    }
+
+    public function test_deals_without_a_matching_affiliate_are_skipped(): void
+    {
+        $this->makeAccount();
+        $this->fake(open: [
+            $this->pdDeal(1, ['affkey' => ['name' => 'Stranger', 'value' => 9, 'email' => [['value' => 'nobody@example.com']]]]),
+            $this->pdDeal(2, ['affkey' => null]),
+        ]);
+
+        app(DealPuller::class)->importAll();
+
+        $this->assertSame(0, Deal::count());
+    }
+
+    public function test_a_lost_deal_leaves_the_board_and_comes_back_when_reopened(): void
+    {
+        $this->signIn();
+        $this->fake(open: [$this->pdDeal(1)]);
+        app(DealPuller::class)->importAll();
+        $deal = Deal::sole();
+
+        $this->fake(single: [1 => $this->pdDeal(1, ['status' => 'lost'])]);
+        app(DealPuller::class)->pull(1);
+        $this->assertSoftDeleted($deal);
+        $this->get(route('portal.deals.index'))->assertDontSee('Taqueria 1');
+
+        $this->fake(single: [1 => $this->pdDeal(1, ['stage_id' => 92])]);
+        app(DealPuller::class)->pull(1);
+        $this->assertNotSoftDeleted($deal);
+        $this->assertSame('app_signed', $deal->fresh()->stage);
+    }
+
+    public function test_a_portal_deal_that_is_lost_in_pipedrive_is_hidden_too(): void
+    {
+        $deal = $this->makeDeal($this->signIn());
+        $deal->forceFill(['pipedrive_deal_id' => 55])->save();
+        $this->fake(single: [55 => $this->pdDeal(55, ['status' => 'lost'])]);
+
+        app(DealPuller::class)->pull(55);
+
+        $this->assertSoftDeleted($deal);
+    }
+
+    public function test_imported_deals_are_never_pushed_back(): void
+    {
+        $this->signIn();
+        $this->fake(open: [$this->pdDeal(1)]);
+        app(DealPuller::class)->importAll();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake();
+
+        app(DealPusher::class)->push(Deal::sole());
+
+        Http::assertNothingSent();
+    }
+
+    public function test_a_link_lead_and_the_imported_deal_become_one_card(): void
+    {
+        $account = $this->signIn();
+        $lead = Lead::create([
+            'affiliate_id' => $account->affiliate_id, 'deal_folder' => 'x', 'owner_name' => 'Rosa Diaz', 'business_name' => 'Taqueria 1',
+            'email' => 'rosa@example.com', 'phone' => '6465550123', 'status' => 'processing', 'stage' => 'upload',
+        ]);
+
+        // The lead's card is made first, then the Pipedrive sync finds the same deal
+        app(LeadDeals::class)->importFor($account->affiliate_id);
+        $this->fake(open: [$this->pdDeal(1)]);
+        app(DealPuller::class)->importAll();
+        $this->assertSame(2, Deal::count());
+
+        Lead::track($lead->id, ['pipedrive_deal_id' => 1]);
+        app(LeadDeals::class)->importAll();
+
+        $card = Deal::sole();
+        $this->assertSame(1, (int) $card->pipedrive_deal_id);
+        $this->assertSame($lead->id, (int) $card->lead_id);
+    }
+
+    public function test_a_lead_whose_deal_was_imported_first_claims_that_card(): void
+    {
+        $account = $this->signIn();
+        $this->fake(open: [$this->pdDeal(1)]);
+        app(DealPuller::class)->importAll();
+
+        $lead = Lead::create([
+            'affiliate_id' => $account->affiliate_id, 'deal_folder' => 'x', 'owner_name' => 'Rosa Diaz', 'business_name' => 'Taqueria 1',
+            'email' => 'rosa@example.com', 'phone' => '6465550123', 'status' => 'completed', 'stage' => 'done', 'pipedrive_deal_id' => 1,
+        ]);
+        app(LeadDeals::class)->importFor($account->affiliate_id);
+
+        $this->assertSame($lead->id, (int) Deal::sole()->lead_id);
+    }
+}

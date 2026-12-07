@@ -20,8 +20,8 @@ class DealPusher
 
     public function push(Deal $deal): void
     {
-        // A lead from the affiliate's link already has its Pipedrive deal from the lead flow
-        if ($deal->lead_id) {
+        // Leads from the affiliate's link and deals brought in from Pipedrive already live there
+        if ($deal->lead_id || $deal->source === DealImporter::SOURCE) {
             return;
         }
 

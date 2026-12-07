@@ -6,12 +6,13 @@ use App\Models\AffiliatePortal\Deal;
 use App\Services\AffiliatePortal\DealService;
 
 /**
- * Pipedrive → portal: moves the kanban card to the column mapped to the deal's Pipedrive
- * stage, and turns won deals into commissions.
+ * Pipedrive → portal: brings in the affiliates' Merchants deals (open and won), moves each
+ * card to the column mapped to its Pipedrive stage, hides lost deals, and turns won deals
+ * into commissions.
  */
 class DealPuller
 {
-    public function __construct(private PipedriveClient $api, private DealService $deals, private CommissionSync $commissions) {}
+    public function __construct(private PipedriveClient $api, private DealService $deals, private CommissionSync $commissions, private DealImporter $importer) {}
 
     /** Fetch one Pipedrive deal and apply it. Used by the webhook. */
     public function pull(int $pipedriveDealId): void
@@ -23,12 +24,39 @@ class DealPuller
         }
     }
 
+    /**
+     * Every open and won Merchants deal: new ones become cards for the matching affiliate,
+     * known ones are refreshed. Returns the Pipedrive ids it saw.
+     */
+    public function importAll(): array
+    {
+        $seen = [];
+
+        foreach (['open', 'won'] as $status) {
+            $start = 0;
+            do {
+                [$rows, $pagination] = $this->api->page('/deals', ['status' => $status, 'start' => $start, 'limit' => 500]);
+
+                foreach ($rows as $row) {
+                    if ($this->importer->inScope($row)) {
+                        $seen[] = (int) $row['id'];
+                        $this->apply($row);
+                    }
+                }
+
+                $start = $pagination['next_start'] ?? 0;
+            } while (!empty($pagination['more_items_in_collection']));
+        }
+
+        return $seen;
+    }
+
     /** Refresh every linked portal deal that is not funded yet. Used by the scheduled sync. */
-    public function pullOpen(): int
+    public function pullOpen(array $skip = []): int
     {
         $count = 0;
 
-        Deal::whereNotNull('pipedrive_deal_id')->where('stage', '!=', 'funded')->orderBy('id')
+        Deal::whereNotNull('pipedrive_deal_id')->where('stage', '!=', 'funded')->whereNotIn('pipedrive_deal_id', $skip ?: [0])->orderBy('id')
             ->each(function (Deal $deal) use (&$count) {
                 $this->pull($deal->pipedrive_deal_id);
                 $count++;
@@ -39,13 +67,38 @@ class DealPuller
 
     public function apply(array $data): void
     {
-        $deal = Deal::where('pipedrive_deal_id', $data['id'] ?? 0)->first();
+        $deal = Deal::withTrashed()->where('pipedrive_deal_id', $data['id'] ?? 0)->first();
 
-        if ($deal && ($stage = $this->targetStage($data)) && $stage !== $deal->stage) {
-            $this->deals->moveTo($deal, $stage);
+        if (!$deal && $this->importer->inScope($data)) {
+            $deal = $this->importer->create($data, $this->targetStage($data) ?? 'docs_in');
+        } elseif ($deal) {
+            $this->show($deal, $data);
         }
 
         $this->commissions->fromDeal($data);
+    }
+
+    /** Lost deals leave the board; one that is reopened or won comes back. */
+    private function show(Deal $deal, array $data): void
+    {
+        if (in_array($data['status'] ?? null, ['lost', 'deleted'], true) || !empty($data['deleted'])) {
+            if (!$deal->trashed()) {
+                $deal->delete();
+            }
+
+            return;
+        }
+
+        if ($deal->trashed()) {
+            if (!$this->importer->inScope($data)) {
+                return;
+            }
+            $deal->restore();
+        }
+
+        if (($stage = $this->targetStage($data)) && $stage !== $deal->stage) {
+            $this->deals->moveTo($deal, $stage);
+        }
     }
 
     /** The kanban column for a Pipedrive deal, or null to leave the card where it is. */
@@ -55,7 +108,7 @@ class DealPuller
             return 'funded';
         }
 
-        // [TODO] Lost or deleted deals in Pipedrive: what the portal card should show is not decided.
+        // Lost deals are hidden by apply(); other pipelines leave the card where it is
         if (($data['status'] ?? 'open') !== 'open' || (int) ($data['pipeline_id'] ?? 0) !== (int) config('affiliate-portal-pipedrive.pipeline_id')) {
             return null;
         }
