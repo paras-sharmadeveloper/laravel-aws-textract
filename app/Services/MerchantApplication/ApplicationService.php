@@ -325,9 +325,9 @@ class ApplicationService
         ];
 
         try {
-            $checks['owner_email'] = $this->eligibility->pipeline(Str::lower($input['owner_email']), $input['owner_phone'], $ownContactId);
+            $checks['pipeline'] = $this->eligibility->pipeline(Str::lower($input['owner_email']), $input['owner_phone'], $ownContactId);
         } catch (GhlException) {
-            $checks['owner_email'] = ['ok' => false, 'message' => "We couldn't finish our checks just now. Please try again in a minute."];
+            $checks['pipeline'] = ['ok' => false, 'message' => "We couldn't finish our checks just now. Please try again in a minute."];
         }
 
         $failed = collect($checks)->reject(fn($c) => $c['ok'])->map(fn($c) => $c['message']);

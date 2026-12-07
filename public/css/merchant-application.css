@@ -1,0 +1,531 @@
+/*
+ * Merchant application (3 steps). Every rule is scoped under .ma so no other page changes.
+ * Builds on the existing global.css variables and upload.css form styles.
+ */
+
+.ma .ma-card {
+    gap: 40px;
+}
+
+.ma .ma-sub {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.ma .ma-step-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ma .ma-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ma .ma-label-row .ma-sub {
+    font-size: 14px;
+}
+
+.ma .ma-error {
+    font-size: 14px;
+    color: var(--red);
+}
+
+.ma [aria-invalid="true"],
+.ma .phone:has([aria-invalid="true"]) {
+    border-color: #C98A63;
+}
+
+/* ---------- Stepper ---------- */
+.ma .ma-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ma .ma-stepper li {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ma .ma-stepper-bar {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--sand);
+}
+
+.ma .ma-stepper .is-current .ma-stepper-bar,
+.ma .ma-stepper .is-done .ma-stepper-bar {
+    background: var(--forest);
+}
+
+.ma .ma-stepper-label {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.ma .ma-stepper-label strong {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.ma .ma-stepper .is-current strong,
+.ma .ma-stepper .is-done strong {
+    color: var(--ink);
+}
+
+.ma .ma-stepper-num {
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--gold-num);
+}
+
+/* ---------- Business search ---------- */
+.ma .ma-search {
+    position: relative;
+}
+
+.ma .ma-search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 54px;
+    padding: 0 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    background: var(--field);
+    color: #6B6F66;
+}
+
+.ma .ma-search-box:focus-within {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+}
+
+.ma .ma-search-box input {
+    flex-grow: 1;
+    min-width: 0;
+    height: 48px;
+    border: 0;
+    background: transparent;
+    font-size: 16px;
+    color: var(--ink);
+}
+
+.ma .ma-search-box input:focus {
+    outline: none;
+}
+
+.ma .ma-search-spinner {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--line-2);
+    border-top-color: var(--gold-ink);
+    animation: spin .7s linear infinite;
+}
+
+.ma .ma-search[data-state^="loading"] .ma-search-spinner {
+    display: inline-block;
+}
+
+.ma .ma-results {
+    overflow: hidden;
+    border: 1px solid var(--line-2);
+    border-radius: 14px;
+    background: var(--field);
+}
+
+.ma .ma-results ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ma .ma-result {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #ECE4D0;
+    cursor: pointer;
+}
+
+.ma .ma-result:hover,
+.ma .ma-result[aria-selected="true"] {
+    background: var(--tile);
+}
+
+.ma .ma-result-pin {
+    flex-shrink: 0;
+    color: var(--amber);
+}
+
+.ma .ma-result-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.ma .ma-result-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.ma .ma-result-address {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.ma .ma-result-meta {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.ma .ma-results-msg {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 18px;
+    border-bottom: 1px solid #ECE4D0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+.ma .ma-results-msg.is-error {
+    background: var(--red-bg);
+    color: #7E3A12;
+}
+
+.ma .ma-link-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--amber);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.ma .ma-results-foot {
+    padding: 12px 18px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* ---------- Selected business ---------- */
+.ma .ma-locked-row {
+    display: flex;
+    gap: 10px;
+}
+
+.ma .ma-locked {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #F1EADA;
+    font-size: 16px;
+    color: var(--ink-2);
+}
+
+.ma .ma-btn-dark {
+    flex-shrink: 0;
+    height: 52px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--forest);
+    color: var(--paper);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ma .ma-btn-dark:focus-visible,
+.ma .ma-btn-primary:focus-visible,
+.ma .ma-btn-ghost:focus-visible,
+.ma .ma-link-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.ma .ma-select {
+    appearance: none;
+    padding-right: 42px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233F4640' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+}
+
+/* ---------- Eligibility checks ---------- */
+.ma .ma-checks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ma .ma-check {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--tile);
+}
+
+.ma .ma-check > div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.ma .ma-check strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.ma .ma-check [data-text] {
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.ma .ma-check-dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border: 2px solid #B9AE93;
+    border-radius: 12px;
+    color: transparent;
+}
+
+.ma .ma-check[data-state="ok"] {
+    border: 1.5px solid #8DC09B;
+    background: #EEF6EF;
+}
+
+.ma .ma-check[data-state="ok"] .ma-check-dot {
+    border: 0;
+    background: #3D8B4F;
+    color: #FFFFFF;
+}
+
+.ma .ma-check[data-state="fail"] {
+    border: 1.5px solid #DDB89C;
+    background: var(--red-bg);
+}
+
+.ma .ma-check[data-state="fail"] .ma-check-dot {
+    border: 0;
+    background: var(--red);
+    color: #FFFFFF;
+}
+
+/* The fail state shows "!" instead of the tick */
+.ma .ma-check[data-state="fail"] .ma-check-dot svg {
+    display: none;
+}
+
+.ma .ma-check[data-state="fail"] .ma-check-dot::after {
+    content: "!";
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.ma .ma-help {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 18px;
+    border: 1px solid #E8C99A;
+    border-radius: 12px;
+    background: #FFF6E6;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+.ma .ma-help-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: #8A3B12;
+}
+
+/* ---------- Actions ---------- */
+.ma .ma-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+}
+
+.ma .ma-actions p {
+    max-width: 470px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+.ma .ma-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-shrink: 0;
+    height: 58px;
+    padding: 0 34px;
+    border: 0;
+    border-radius: 29px;
+    background: var(--forest);
+    color: var(--paper);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.ma .ma-btn-primary:disabled,
+.ma .ma-btn-primary[aria-disabled="true"] {
+    background: #C9C2B0;
+    color: #F4EFE2;
+    cursor: not-allowed;
+}
+
+.ma .ma-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    padding: 0 26px;
+    border: 1px solid var(--line-2);
+    border-radius: 26px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.ma .ma-btn-spinner {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(251, 248, 238, .35);
+    border-top-color: var(--paper);
+    animation: spin .7s linear infinite;
+}
+
+.ma .is-loading .ma-btn-spinner {
+    display: inline-block;
+}
+
+.ma .ma-hint {
+    margin: -24px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+    text-align: right;
+}
+
+.ma .ma-hint:empty {
+    display: none;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+    .ma .ma-checks {
+        grid-template-columns: 1fr;
+    }
+
+    .ma .ma-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .ma .ma-hint {
+        text-align: left;
+    }
+}
+
+@media (max-width: 640px) {
+    .ma .app-card {
+        padding: 32px 20px;
+        border-radius: 22px;
+    }
+
+    .ma .grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .ma .ma-stepper-label {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+    }
+
+    .ma .ma-stepper-label > span:last-child {
+        display: none;
+    }
+
+    .ma .ma-result-meta {
+        display: none;
+    }
+
+    .ma .ma-btn-primary {
+        width: 100%;
+        padding: 0 20px;
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ma .ma-search-spinner,
+    .ma .ma-btn-spinner {
+        animation-duration: 2s;
+    }
+}
+
+.ma .alert:focus {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}

@@ -118,7 +118,7 @@ class BusinessStepTest extends ApplicationTestCase
     {
         $this->fakeApis(ghl: ['duplicate' => ['id' => 'contact-old'], 'opportunities' => [['id' => 'opp-1', 'status' => 'open']]]);
 
-        $this->post(route('apply.store'), $this->step1())->assertSessionHasErrors('owner_email');
+        $this->post(route('apply.store'), $this->step1())->assertSessionHasErrors('pipeline');
         $this->assertSame(0, Application::count());
         Http::assertNotSent(fn(Request $r) => str_ends_with($r->url(), '/contacts/upsert'));
     }
@@ -141,7 +141,7 @@ class BusinessStepTest extends ApplicationTestCase
             self::GHL . '/*' => Http::response('down', 503),
         ]);
 
-        $this->post(route('apply.store'), $this->step1())->assertSessionHasErrors('owner_email');
+        $this->post(route('apply.store'), $this->step1())->assertSessionHasErrors('pipeline');
         $this->assertSame(0, Application::count());
     }
 
