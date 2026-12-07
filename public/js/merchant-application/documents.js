@@ -19,6 +19,7 @@
     let active = 0;
     let progress = JSON.parse(root.dataset.progress);
     let submitting = false;
+    const readyNote = document.getElementById('submitNote').textContent;
 
     Object.keys(fields).forEach(field => store[field] = []);
 
@@ -142,7 +143,7 @@
         const note = document.getElementById('submitNote');
         button.disabled = submitting || !progress.complete || busy();
         note.textContent = busy() ? 'Waiting for your uploads to finish…'
-            : progress.complete ? "No cost to apply. You'll hear from us the same day."
+            : progress.complete ? readyNote
             : 'Unlocks when every required document is uploaded.';
     }
 

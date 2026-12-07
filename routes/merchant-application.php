@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\MerchantApplication\AdminApplicationController;
 use App\Http\Controllers\MerchantApplication\ApplicationController;
+use App\Http\Controllers\MerchantApplication\PortalApplicationController;
+use App\Http\Middleware\AffiliatePortal\Authenticate as PortalAuthenticate;
 use App\Http\Controllers\MerchantApplication\BusinessSearchController;
 use App\Http\Controllers\MerchantApplication\GhlWebhookController;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -57,5 +59,20 @@ Route::prefix('admin/applications')->name('admin.applications.')->middleware('au
         Route::delete('files/{file}', [AdminApplicationController::class, 'destroyFile'])->whereNumber('file')->name('files.destroy');
         Route::post('new-location', [AdminApplicationController::class, 'newLocation'])->name('new-location');
         Route::post('submit', [AdminApplicationController::class, 'submit'])->name('submit');
+    });
+});
+
+// Affiliate portal: applications from the affiliate's link, and uploading for the merchant
+Route::prefix('portal/applications')->name('portal.applications.')->middleware(PortalAuthenticate::class)->group(function () {
+    Route::get('/', [PortalApplicationController::class, 'index'])->name('index');
+
+    Route::prefix('{application}')->whereUuid('application')->group(function () {
+        Route::get('documents', [PortalApplicationController::class, 'documents'])->name('documents');
+        Route::post('new-location', [PortalApplicationController::class, 'newLocation'])->middleware('throttle:apply-uploads')->name('new-location');
+        Route::post('presign', [PortalApplicationController::class, 'presign'])->middleware('throttle:apply-uploads')->name('presign');
+        Route::post('files', [PortalApplicationController::class, 'storeFile'])->middleware('throttle:apply-uploads')->name('files.store');
+        Route::delete('files/{file}', [PortalApplicationController::class, 'destroyFile'])->whereNumber('file')->middleware('throttle:apply-uploads')->name('files.destroy');
+        Route::post('send-link', [PortalApplicationController::class, 'sendLink'])->middleware('throttle:apply-submit')->name('send-link');
+        Route::post('submit', [PortalApplicationController::class, 'submit'])->middleware('throttle:apply-submit')->name('submit');
     });
 });

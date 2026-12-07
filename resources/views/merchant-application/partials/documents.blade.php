@@ -1,6 +1,7 @@
 {{--
     Step 3 "Documents". Files go straight to S3 (presigned), one request per file, so each one
     shows its own progress and error. "Finish later" emails the owner a secure link instead.
+    With $portal = true it is the affiliate uploading for the merchant (affiliate portal).
 --}}
 @php
     use App\Models\MerchantApplication\Application;
@@ -18,17 +19,21 @@
     ]);
     $uploaded = collect($progress)->sum('uploaded');
     $needed = collect($progress)->sum('needed');
+    $portal = $portal ?? false;
+    $route = fn($name) => route(($portal ? 'portal.applications.' : 'apply.') . $name, $application);
+    $tz = config('merchant-application.timezone');
     $checkIcon = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#121E18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
 @endphp
 
 <div class="shell ma-docs" id="docsStep" data-fields='@json($fields)' data-progress='@json(['sections' => $progress, 'complete' => $application->hasRequiredDocuments()])'
     data-max-bytes="{{ UploadFields::MAX_BYTES }}"
-    data-presign-url="{{ route('apply.presign', $application) }}"
-    data-files-url="{{ route('apply.files.store', $application) }}"
-    data-new-location-url="{{ route('apply.new-location', $application) }}"
-    data-submit-url="{{ route('apply.submit', $application) }}">
+    data-presign-url="{{ $route('presign') }}"
+    data-files-url="{{ $route('files.store') }}"
+    data-new-location-url="{{ $route('new-location') }}"
+    data-submit-url="{{ $route('submit') }}">
 
     <div class="app-card ma-card">
+        @unless ($portal)
         @include('merchant-application.partials.stepper', ['current' => 3])
 
         <div class="ma-step-head">
@@ -40,19 +45,20 @@
             <p class="ma-sub">Your agreement is signed. Upload your documents to finish. Everything you upload is saved
                 as you go.</p>
         </div>
+        @endunless
 
         @if ($application->documents_method === 'later' && $application->upload_link_sent_at)
             <div class="alert ma-info" role="status">
                 <span>We emailed a secure upload link to {{ $application->owner_email }} on
-                    {{ $application->upload_link_sent_at->timezone(config('merchant-application.timezone'))->format('M j') }}.
-                    It works until {{ $application->upload_token_expires_at?->timezone(config('merchant-application.timezone'))->format('M j') }}.
-                    You can also upload here now.</span>
+                    {{ $application->upload_link_sent_at->timezone($tz)->format('M j') }}.
+                    It works until {{ $application->upload_token_expires_at?->timezone($tz)->format('M j') }}.
+                    {{ $portal ? 'The owner can still use it, and you can upload here too.' : 'You can also upload here now.' }}</span>
             </div>
         @endif
 
         <noscript>
-            <div class="alert alert-error">Uploading needs JavaScript. Turn it on, or use “Finish later” below to get a
-                secure link by email.</div>
+            <div class="alert alert-error">Uploading needs JavaScript. Turn it on, or use the button below to
+                {{ $portal ? 'email the owner a secure link' : 'get a secure link by email' }}.</div>
         </noscript>
 
         <div class="alert alert-error" id="docsError" role="alert" hidden></div>
@@ -95,7 +101,7 @@
 
             <div class="field" data-show="projections" @if (!$isNew) hidden @endif>
                 <div class="field-label">1st Year Projections <span class="req">*</span></div>
-                <div class="sub">New location with no statement history yet: upload your projections in place of bank and
+                <div class="sub">New location with no statement history yet: upload {{ $portal ? 'their' : 'your' }} projections in place of bank and
                     processing statements.</div>
                 @include('merchant-application.partials.upload-zone', ['field' => 'projections', 'title' => 'Upload 1st Year Projections', 'hint' => null, 'files' => $files['projections'] ?? []])
             </div>
@@ -121,12 +127,21 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('apply.later', $application) }}" class="ma-actions ma-later" data-later-form>
-            @csrf
-            <p>Don't have everything now? We'll email {{ $application->owner_email }} a secure link that works for
-                {{ config('merchant-application.upload_link_days') }} days. What you've uploaded stays saved.</p>
-            <button type="submit" class="ma-btn-ghost">Finish later: email me a secure link</button>
-        </form>
+        @if ($portal)
+            <form method="POST" action="{{ $route('send-link') }}" class="ma-actions ma-later" data-later-form>
+                @csrf
+                <p>Missing a few? We'll email {{ $application->owner_email }} a secure link for the rest, good for
+                    {{ config('merchant-application.upload_link_days') }} days. What you've uploaded stays saved.</p>
+                <button type="submit" class="ma-btn-ghost">Email the owner a secure link</button>
+            </form>
+        @else
+            <form method="POST" action="{{ $route('later') }}" class="ma-actions ma-later" data-later-form>
+                @csrf
+                <p>Don't have everything now? We'll email {{ $application->owner_email }} a secure link that works for
+                    {{ config('merchant-application.upload_link_days') }} days. What you've uploaded stays saved.</p>
+                <button type="submit" class="ma-btn-ghost">Finish later: email me a secure link</button>
+            </form>
+        @endif
     </div>
 
     {{-- Submit panel --}}
@@ -150,9 +165,9 @@
             </div>
             <button type="button" class="submit-btn" id="submitDocs" @disabled(!$application->hasRequiredDocuments())>
                 <span class="spinner"></span>
-                <span class="btn-text">Submit application →</span>
+                <span class="btn-text">{{ $portal ? 'Submit documents →' : 'Submit application →' }}</span>
             </button>
-            <p class="submit-note" id="submitNote">No cost to apply. You'll hear from us the same day.</p>
+            <p class="submit-note" id="submitNote">{{ $portal ? 'Everything uploaded so far is saved on the application.' : "No cost to apply. You'll hear from us the same day." }}</p>
         </div>
     </div>
 </div>
