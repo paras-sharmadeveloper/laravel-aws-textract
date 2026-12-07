@@ -20,6 +20,12 @@ use Illuminate\Support\Facades\Log;
  */
 class GhlService
 {
+    /** GHL rejects a documents page larger than 21 ("limit must not be greater than 21") */
+    private const STATUS_PAGE_SIZE = 20;
+
+    /** Pages read per status check: 200 documents sent in the window around this one */
+    private const STATUS_PAGES = 10;
+
     public function configured(): bool
     {
         $c = config('merchant-application.ghl');
@@ -131,15 +137,24 @@ class GhlService
      */
     public function agreementStatus(string $documentId, CarbonInterface $sentAt): array
     {
-        $response = $this->send(fn() => $this->client()->get('/proposals/document', [
-            'locationId' => $this->locationId(),
-            'dateFrom' => $sentAt->copy()->subDay()->toIso8601ZuluString(),
-            'dateTo' => now()->addDay()->toIso8601ZuluString(),
-            'limit' => 100,
-        ]), 'agreement status');
+        // GHL caps a page at 21 documents, so the sent window is read a page at a time
+        $document = null;
+        for ($skip = 0; $skip < self::STATUS_PAGES * self::STATUS_PAGE_SIZE && !$document; $skip += self::STATUS_PAGE_SIZE) {
+            $response = $this->send(fn() => $this->client()->get('/proposals/document', [
+                'locationId' => $this->locationId(),
+                'dateFrom' => $sentAt->copy()->subDay()->toIso8601ZuluString(),
+                'dateTo' => now()->addDay()->toIso8601ZuluString(),
+                'limit' => self::STATUS_PAGE_SIZE,
+                'skip' => $skip,
+            ]), 'agreement status');
 
-        $document = collect($response->json('documents') ?? [])
-            ->first(fn($d) => ($d['_id'] ?? $d['documentId'] ?? null) === $documentId);
+            $page = $response->json('documents') ?? [];
+            $document = collect($page)->first(fn($d) => ($d['_id'] ?? $d['documentId'] ?? null) === $documentId);
+
+            if (count($page) < self::STATUS_PAGE_SIZE) {
+                break;
+            }
+        }
 
         if (!$document) {
             return ['found' => false, 'signed' => false, 'status' => null, 'sign_url' => null];
