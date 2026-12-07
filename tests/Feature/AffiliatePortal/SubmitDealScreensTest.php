@@ -59,7 +59,14 @@ class SubmitDealScreensTest extends PortalTestCase
             ->assertSee('Upload them now')->assertSee('Send the owner a secure link')->assertSee("I'll upload later")
             ->assertSee('value="sam@example.com"', false)
             ->assertSee('(646) 555-0199')
-            ->assertSee(route('portal.deals.method', $deal));
+            ->assertSee(route('portal.deals.method', $deal))
+            // "Upload them now" uploads right here (design: SubmitDocs)
+            ->assertSeeInOrder(['How should we get the documents?', 'Required', 'Owner ID', 'Bank statements', 'Processing statements', 'Recommended', 'Submit documents'])
+            ->assertSee(route('portal.deals.files.store', $deal))
+            ->assertSee(route('portal.deals.submit', $deal))
+            ->assertSee('Send link &amp; finish', false)->assertSee('Finish without documents')
+            ->assertSee('Back to deal info')
+            ->assertSee('js/affiliate-portal/deal-upload.js');
     }
 
     public function test_upload_now_page_lists_sections_and_existing_files(): void

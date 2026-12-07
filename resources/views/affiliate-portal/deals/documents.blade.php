@@ -1,13 +1,14 @@
 {{--
     Submit a deal, step 2 (design: SubmitDocs.dc.html): how the documents come in.
-    Upload now → the upload screen; send the owner a link → emailed now; later → back to the board.
-    The sections below the choice switch with CSS (:has), so it works without JavaScript.
+    Upload now → the Required upload area right here; send the owner a link → emailed now;
+    later → back to the board. The parts below the choice switch with CSS (:has).
 --}}
 @extends('affiliate-portal.layout', ['styles' => ['portal-submit']])
 
 @section('title', 'Documents · ' . $deal->business_name)
 
 @php
+    $deal->loadMissing('documents');
     $method = old('method', $deal->documents_method ?: 'now');
     $phone = old('owner_phone', $deal->owner_phone);
     $phone = strlen((string) $phone) === 10 ? '(' . substr($phone, 0, 3) . ') ' . substr($phone, 3, 3) . '-' . substr($phone, 6) : $phone;
@@ -38,7 +39,8 @@
         <div class="alert alert-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <form method="POST" action="{{ route('portal.deals.method', $deal) }}" class="submit-form deal-method" id="methodForm">
+    <div class="deal-method">
+    <form method="POST" action="{{ route('portal.deals.method', $deal) }}" class="submit-form" id="methodForm">
         @csrf
         <fieldset class="submit-section">
             <legend class="submit-section-head">
@@ -92,13 +94,21 @@
                 from the deal's card on your board.</p>
         </div>
 
-        <div class="submit-foot">
-            <a href="{{ route('portal.deals.index') }}" class="portal-btn portal-btn-ghost">← My deals</a>
+        <div class="submit-foot method-foot">
+            <a href="{{ route('portal.deals.index', ['deal' => $deal->id]) }}" class="portal-btn portal-btn-ghost">← Back to deal info</a>
             <button type="submit" class="portal-btn submit-cta">
-                <span data-when="now">Continue to upload →</span>
-                <span data-when="link">Send the link →</span>
-                <span data-when="later">Save and go to My deals →</span>
+                <span data-when="link">Send link &amp; finish →</span>
+                <span data-when="later">Finish without documents →</span>
             </button>
         </div>
     </form>
+
+    <div class="submit-form" data-when="now">
+        @include('affiliate-portal.deals.upload-inline')
+    </div>
+    </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/affiliate-portal/deal-upload.js') }}?v={{ filemtime(public_path('js/affiliate-portal/deal-upload.js')) }}"></script>
+@endpush

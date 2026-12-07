@@ -1,0 +1,99 @@
+/* Admin → Portal resources form (loaded only on those pages) */
+
+[data-resource-form] [hidden] {
+    display: none !important;
+}
+
+.res-label {
+    font-weight: 600;
+}
+
+.res-drop {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px;
+    border: 1.5px dashed var(--dash);
+    border-radius: 14px;
+    background: var(--field);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+.res-drop:hover,
+.res-drop.is-over {
+    border-color: var(--gold);
+    background: var(--tile);
+}
+
+.res-drop.has-file {
+    border-style: solid;
+    border-color: var(--green);
+}
+
+.res-drop:focus-within {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+/* The real input covers nothing and stays reachable by keyboard and screen readers */
+.res-drop-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.res-drop-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--sand);
+    color: var(--gold-ink);
+}
+
+.res-drop.has-file .res-drop-icon {
+    background: var(--green-bg);
+    color: var(--green);
+}
+
+.res-drop-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.res-drop-text strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+.res-drop-text span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.res-drop-btn {
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+@media (max-width: 640px) {
+    .res-drop {
+        flex-wrap: wrap;
+    }
+
+    .res-drop-btn {
+        width: 100%;
+    }
+}
