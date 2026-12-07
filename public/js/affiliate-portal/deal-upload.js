@@ -28,6 +28,7 @@
                 name: row.querySelector('.file-main strong').textContent,
                 sizeLabel: row.querySelector('.file-main span').textContent,
                 status: 'done',
+                canRemove: !!row.querySelector('.file-remove'),
             });
         });
     });
@@ -96,7 +97,7 @@
             }
 
             // Files already saved stay put where the page offers no remove
-            if (entry.status === 'done' && !removable) {
+            if (entry.status === 'done' && !(entry.canRemove ?? removable)) {
                 list.appendChild(row);
                 return;
             }

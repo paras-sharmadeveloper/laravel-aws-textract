@@ -1,7 +1,7 @@
 {{--
     The merchant owner's secure upload link (/u/{token}). No login and no sidebar: the token only
-    reaches this one deal. Same upload area as the affiliate's "Upload now" page, without removing
-    files or the new-location switch (the link has no routes for those).
+    reaches this one deal. Same upload area as the affiliate's "Upload now" page. The owner can remove
+    only files they uploaded, until they submit; there is no new-location switch here.
     No design was supplied for this page; it follows SubmitUpload.dc.html.
 --}}
 @php
@@ -69,7 +69,7 @@
                     'filesUrl' => route('portal.owner.files.store', $token),
                     'submitUrl' => route('portal.owner.submit', $token),
                     'newLocationUrl' => null,
-                    'removeRoute' => null,
+                    'removeRoute' => fn($document) => $document->uploaded_by === 'owner' ? route('portal.owner.files.destroy', [$token, $document->id]) : null,
                     'readyNote' => 'Everything is in. Press Submit to send your documents to DPS.',
                     'asideView' => 'affiliate-portal.owner.aside',
                 ])

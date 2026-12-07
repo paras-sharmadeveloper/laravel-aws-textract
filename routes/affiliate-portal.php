@@ -69,5 +69,6 @@ Route::prefix('portal')->name('portal.')->group(function () {
 Route::prefix('u')->name('portal.owner.')->middleware('throttle:portal-uploads')->group(function () {
     Route::get('/{token}', [AffiliatePortal\OwnerUploadController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->name('show');
     Route::post('/{token}/files', [AffiliatePortal\OwnerUploadController::class, 'store'])->where('token', '[A-Za-z0-9]{40}')->name('files.store');
+    Route::delete('/{token}/files/{document}', [AffiliatePortal\OwnerFileController::class, 'destroy'])->where(['token' => '[A-Za-z0-9]{40}', 'document' => '[0-9]+'])->name('files.destroy');
     Route::post('/{token}/submit', [AffiliatePortal\OwnerUploadController::class, 'submit'])->where('token', '[A-Za-z0-9]{40}')->name('submit');
 });

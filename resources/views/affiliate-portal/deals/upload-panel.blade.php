@@ -2,7 +2,7 @@
     The upload area shared by the affiliate's "Upload now" page and the owner's secure link:
     one section per document type, the score and the submit button. Driven by deal-upload.js.
     Needs: $deal, optional $forOwner (speaks to the owner), $filesUrl, $submitUrl, $readyNote, $newLocationUrl (or null),
-    $removeRoute (fn($document) => url, or null when files cannot be removed), optional $asideView.
+    $removeRoute (fn($document) => url, or null for a file that cannot be removed; null when none can), optional $asideView.
 --}}
 @php
     use App\Models\AffiliatePortal\DealDocument;
@@ -79,8 +79,8 @@
                                 <span class="file-icon">{!! $fileIcon !!}</span>
                                 <span class="file-main"><strong>{{ $document->original_name }}</strong><span>{{ $document->sizeLabel() }}</span></span>
                                 <span class="file-state">Uploaded</span>
-                                @if ($removable)
-                                    <form method="POST" action="{{ $removeRoute($document) }}">
+                                @if ($removeUrl = $removable ? $removeRoute($document) : null)
+                                    <form method="POST" action="{{ $removeUrl }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="file-remove" aria-label="Remove {{ $document->original_name }}">×</button>

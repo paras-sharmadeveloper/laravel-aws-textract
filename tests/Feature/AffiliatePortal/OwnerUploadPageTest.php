@@ -28,7 +28,6 @@ class OwnerUploadPageTest extends PortalTestCase
             ->assertSee('from your current processor')
             ->assertSee(route('portal.owner.files.store', $token))
             ->assertSee('id="submitDocs" disabled', false)
-            ->assertDontSee('data-removable', false)
             ->assertDontSee('new location with no statement history')
             ->assertDontSee('portal-side', false);
 
@@ -80,5 +79,55 @@ class OwnerUploadPageTest extends PortalTestCase
             ->assertSee('new location with no statement history')
             ->assertSee('from their current processor')
             ->assertSee('Email the owner a link for the rest');
+    }
+
+    public function test_owner_removes_a_file_they_uploaded(): void
+    {
+        Storage::fake('local');
+        [$deal, $token] = $this->link();
+
+        $id = $this->postJson(route('portal.owner.files.store', $token), ['category' => 'bank', 'file' => UploadedFile::fake()->create('wrong.pdf', 50, 'application/pdf')])
+            ->assertCreated()->json('document.id');
+        $path = $deal->documents()->find($id)->path;
+
+        $this->get(route('portal.owner.show', $token))->assertSee('Remove wrong.pdf')->assertSee(route('portal.owner.files.destroy', [$token, $id]));
+
+        $this->deleteJson(route('portal.owner.files.destroy', [$token, $id]))->assertOk()->assertJsonPath('progress.uploaded', 0);
+        $this->assertSame(0, $deal->documents()->count());
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_owner_cannot_remove_the_affiliates_files_or_another_deals(): void
+    {
+        Storage::fake('local');
+        $deal = $this->makeDeal($this->signIn());
+        $token = app(DealService::class)->issueOwnerLink($deal);
+        $mine = $this->postJson(route('portal.deals.files.store', $deal), ['category' => 'owner_id', 'file' => UploadedFile::fake()->create('affiliate-id.pdf', 50, 'application/pdf')])->json('document.id');
+
+        $other = $this->makeDeal($this->makeAccount('other'));
+        $otherToken = app(DealService::class)->issueOwnerLink($other);
+        $theirs = $this->postJson(route('portal.owner.files.store', $otherToken), ['category' => 'bank', 'file' => UploadedFile::fake()->create('b.pdf', 50, 'application/pdf')])->json('document.id');
+
+        $this->get(route('portal.owner.show', $token))->assertSee('affiliate-id.pdf')->assertDontSee('Remove affiliate-id.pdf')
+            ->assertSee("Files Jane Doe added for you can't be removed here", false);
+        $this->deleteJson(route('portal.owner.files.destroy', [$token, $mine]))->assertNotFound();
+        $this->deleteJson(route('portal.owner.files.destroy', [$token, $theirs]))->assertNotFound();
+        $this->assertSame(2, \App\Models\AffiliatePortal\DealDocument::count());
+    }
+
+    public function test_owner_cannot_remove_files_after_submitting(): void
+    {
+        Storage::fake('local');
+        [$deal, $token] = $this->link();
+        $ids = [];
+        foreach (['owner_id' => 1, 'bank' => 3, 'processing' => 3] as $category => $n) {
+            foreach (range(1, $n) as $i) {
+                $ids[] = $this->postJson(route('portal.owner.files.store', $token), ['category' => $category, 'file' => UploadedFile::fake()->create("{$category}{$i}.pdf", 50, 'application/pdf')])->json('document.id');
+            }
+        }
+        $this->post(route('portal.owner.submit', $token));
+
+        $this->deleteJson(route('portal.owner.files.destroy', [$token, $ids[0]]))->assertStatus(409);
+        $this->assertSame(7, $deal->documents()->count());
     }
 }
