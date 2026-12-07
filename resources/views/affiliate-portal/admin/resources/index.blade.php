@@ -4,6 +4,10 @@
 
 @php use App\Models\AffiliatePortal\PortalResource; @endphp
 
+@push('styles')
+    @include('partials.css', ['files' => ['portal-admin-resources']])
+@endpush
+
 @section('content')
     <div class="page-head">
         <div>

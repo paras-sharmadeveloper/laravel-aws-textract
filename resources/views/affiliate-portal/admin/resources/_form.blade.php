@@ -40,12 +40,22 @@
     </div>
 
     <div class="field field-wide" data-for="file" @if ($type !== 'file') hidden @endif>
-        <label for="file">File</label>
+        <span class="res-label" id="fileLabel">File</span>
+        <label class="res-drop" data-drop>
+            <input id="file" name="file" type="file" class="res-drop-input" title=""
+                accept=".{{ implode(',.', PortalResource::EXTENSIONS) }}" aria-labelledby="fileLabel" aria-describedby="fileMeta">
+            <span class="res-drop-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg>
+            </span>
+            <span class="res-drop-text">
+                <strong data-drop-name>{{ $resource?->file_path ? $resource->file_name : 'Choose a file or drag it here' }}</strong>
+                <span data-drop-meta id="fileMeta">{{ $resource?->file_path ? $resource->extension() . ' · ' . $resource->sizeLabel() . ' · choose another file to replace it' : strtoupper(implode(', ', PortalResource::EXTENSIONS)) . ' · up to ' . (PortalResource::MAX_KB / 1024) . 'MB' }}</span>
+            </span>
+            <span class="btn btn-sm res-drop-btn" aria-hidden="true">{{ $resource?->file_path ? 'Replace' : 'Choose file' }}</span>
+        </label>
         @if ($resource?->file_path)
-            <span class="help">Current: <a href="{{ route('admin.resources.file', $resource) }}" style="text-decoration: underline">{{ $resource->file_name }}</a> ({{ $resource->sizeLabel() }}). Choose a new file to replace it.</span>
+            <span class="help"><a href="{{ route('admin.resources.file', $resource) }}" style="text-decoration: underline">Download the current file</a></span>
         @endif
-        <input id="file" name="file" type="file" class="input" accept=".{{ implode(',.', PortalResource::EXTENSIONS) }}">
-        <span class="help">{{ strtoupper(implode(', ', PortalResource::EXTENSIONS)) }} · up to {{ PortalResource::MAX_KB / 1024 }}MB.</span>
         @error('file')<span class="error-text">{{ $message }}</span>@enderror
     </div>
     <div class="field field-wide" data-for="link" @if ($type !== 'link') hidden @endif>
@@ -55,7 +65,7 @@
     </div>
     <div class="field field-wide" data-for="text" @if ($type !== 'text') hidden @endif>
         <label for="body">Text</label>
-        <textarea id="body" name="body" rows="8" class="input" maxlength="20000" placeholder="Plain text. Blank lines start a new paragraph.">{{ old('body', $resource?->body) }}</textarea>
+        <textarea id="body" name="body" rows="8" class="input input-area" maxlength="20000" placeholder="Plain text. Blank lines start a new paragraph.">{{ old('body', $resource?->body) }}</textarea>
         @error('body')<span class="error-text">{{ $message }}</span>@enderror
     </div>
 </div>
@@ -73,14 +83,33 @@
     </div>
 </div>
 
-<style>
-    [data-resource-form] [hidden] { display: none !important; }
-</style>
 <script>
-        document.querySelectorAll('[data-resource-form]').forEach(function(form) {
-            const select = form.querySelector('[data-type]');
-            select.addEventListener('change', function() {
-                form.querySelectorAll('[data-for]').forEach(f => f.hidden = f.dataset.for !== select.value);
-            });
+    document.querySelectorAll('[data-resource-form]').forEach(function(form) {
+        const select = form.querySelector('[data-type]');
+        select.addEventListener('change', function() {
+            form.querySelectorAll('[data-for]').forEach(f => f.hidden = f.dataset.for !== select.value);
         });
+
+        const drop = form.querySelector('[data-drop]');
+        const input = drop.querySelector('input[type=file]');
+        const name = drop.querySelector('[data-drop-name]');
+        const meta = drop.querySelector('[data-drop-meta]');
+        const size = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+        input.addEventListener('change', function() {
+            const file = input.files[0];
+            if (!file) return;
+            name.textContent = file.name;
+            meta.textContent = size(file.size) + ' · ready to upload';
+            drop.classList.add('has-file');
+        });
+        ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('is-over'); }));
+        ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('is-over')));
+        drop.addEventListener('drop', function(e) {
+            e.preventDefault();
+            if (!e.dataTransfer.files.length) return;
+            input.files = e.dataTransfer.files;
+            input.dispatchEvent(new Event('change'));
+        });
+    });
 </script>

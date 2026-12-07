@@ -2,6 +2,10 @@
 
 @section('title', 'Edit resource')
 
+@push('styles')
+    @include('partials.css', ['files' => ['portal-admin-resources']])
+@endpush
+
 @section('content')
     <div class="page-head">
         <div>
