@@ -1275,3 +1275,17 @@ body.has-panel {
         flex-direction: column;
     }
 }
+
+/* Elements hidden with the hidden attribute stay hidden whatever their display */
+.portal [hidden] {
+    display: none !important;
+}
+
+.portal a.portal-btn-ghost {
+    color: var(--ink);
+}
+
+.portal a.portal-cta,
+.portal a.portal-cta:hover {
+    color: var(--forest);
+}
