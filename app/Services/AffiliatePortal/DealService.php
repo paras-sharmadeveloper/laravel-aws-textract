@@ -47,6 +47,7 @@ class DealService
             $deal->update(['stage' => $stage, 'stage_changed_at' => now(), 'waiting_on_affiliate' => $waitingOnAffiliate]);
             $deal->events()->create(['stage' => $stage, 'occurred_at' => now()]);
             if ($stage !== 'referred') \App\Support\AffiliatePortal\DocumentsPending::clear($deal);
+            if ($stage === 'docs_in') \App\Jobs\AffiliatePortal\SyncDealToPipedrive::dispatchFor($deal);
 
             if ($deal->affiliate_id) {
                 PortalNotification::create([

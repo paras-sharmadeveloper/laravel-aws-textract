@@ -6,3 +6,6 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Affiliate portal ↔ Pipedrive fallback sync (the webhook does it live)
+\Illuminate\Support\Facades\Schedule::command('portal:pipedrive-sync')->everyFifteenMinutes()->withoutOverlapping();

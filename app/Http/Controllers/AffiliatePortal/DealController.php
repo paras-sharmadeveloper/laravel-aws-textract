@@ -78,6 +78,7 @@ class DealController extends PortalController
         }
 
         $deal = $this->deals->create($this->affiliateId(), $data);
+        \App\Jobs\AffiliatePortal\SyncDealToPipedrive::dispatchFor($deal);
 
         return redirect()->route('portal.deals.documents', $deal);
     }

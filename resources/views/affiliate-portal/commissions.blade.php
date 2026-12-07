@@ -12,7 +12,8 @@
 
     $tz = config('merchant-application.timezone');
     $money = fn($n) => '$' . number_format((float) $n, 0);
-    $rate = fn($r) => rtrim(rtrim(number_format((float) $r, 2), '0'), '.') . '%';
+    // Pipedrive gives each deal's commission as a value; the rate stays empty unless DPS sets one
+    $rate = fn($r) => $r === null ? '—' : rtrim(rtrim(number_format((float) $r, 2), '0'), '.') . '%';
     $plural = fn($n, $word) => $n . ' ' . \Illuminate\Support\Str::plural($word, $n);
     $q = (string) request('q', '');
     $status = (string) request('status', '');
@@ -96,7 +97,7 @@
                             <td class="muted">{{ $row->business_type ?: '—' }}</td>
                             <td class="num">{{ $money($row->funded_amount) }}</td>
                             <td class="num">{{ $rate($row->rate) }}</td>
-                            <td class="num biz">{{ $money($row->amount) }}</td>
+                            <td class="num biz">{!! $row->amount === null ? '<span class="muted" title="DPS has not set the commission for this deal yet">Not set yet</span>' : e($money($row->amount)) !!}</td>
                             <td>
                                 <span class="comm-badge is-{{ $row->status }}">{{ $row->statusLabel() }}</span>
                                 @if ($row->status === 'paid' && $row->paid_at)

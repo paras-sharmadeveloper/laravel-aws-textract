@@ -86,3 +86,9 @@ Route::prefix('admin/resources')->name('admin.resources.')->middleware(['auth', 
     Route::delete('/{resource}', [AffiliatePortal\Admin\ResourceController::class, 'destroy'])->whereNumber('resource')->name('destroy');
     Route::get('/{resource}/file', [AffiliatePortal\Admin\ResourceController::class, 'file'])->whereNumber('resource')->name('file');
 });
+
+// Pipedrive deal webhook: server to server, basic auth, no CSRF token
+Route::post('webhooks/pipedrive/deals', AffiliatePortal\PipedriveWebhookController::class)
+    ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+    ->middleware('throttle:240,1')
+    ->name('portal.webhooks.pipedrive');
