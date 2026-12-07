@@ -114,7 +114,7 @@ class ParseAndCreateLeadJob implements ShouldQueue
         $ids = $pipedrive->processLead(
             $parsedData,
             $lead?->affiliate,
-            ['person_id' => $lead?->pipedrive_person_id, 'org_id' => $lead?->pipedrive_org_id],
+            ['person_id' => $lead?->pipedrive_person_id, 'org_id' => $lead?->pipedrive_org_id, 'deal_id' => $lead?->pipedrive_deal_id],
             fn(array $created) => Lead::track($leadId, array_combine(
                 array_map(fn($key) => "pipedrive_{$key}", array_keys($created)),
                 $created

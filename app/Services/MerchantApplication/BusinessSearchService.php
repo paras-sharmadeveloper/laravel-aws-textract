@@ -95,6 +95,8 @@ class BusinessSearchService
             'name' => $place['displayName']['text'] ?? '',
             'address' => $place['formattedAddress'] ?? '',
             'street' => $street ?: null,
+            // Short form too ("2799 NY-112" next to "2799 New York 112"), for matching Pipedrive addresses
+            'street_short' => trim(($part('street_number') ?? '') . ' ' . ($part('route') ?? '')) ?: null,
             'city' => $part('locality', 'longText') ?? $part('sublocality', 'longText') ?? $part('postal_town', 'longText'),
             'state' => $part('administrative_area_level_1'),
             'postal_code' => $part('postal_code', 'longText'),

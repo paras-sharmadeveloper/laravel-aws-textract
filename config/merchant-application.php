@@ -59,4 +59,12 @@ return [
         // Tag put on contacts this form creates
         'contact_tag' => 'merchant-application',
     ],
+
+    // Pipedrive (uses the portal's Pipedrive connection and its Merchants pipeline)
+    'pipedrive' => [
+        // Stage the deal is created in once the agreement is signed: Merchants → App Signed
+        'stage_id' => (int) env('MERCHANT_APPLICATION_PIPEDRIVE_STAGE_ID', 92),
+        // Shown when the picked address already has a deal in Pipedrive
+        'existing_message' => 'This business is already in our system. If you think this is a mistake, contact us.',
+    ],
 ];

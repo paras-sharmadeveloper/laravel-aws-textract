@@ -24,6 +24,7 @@ class ApplicationService
         private EligibilityService $eligibility,
         private GhlService $ghl,
         private DocumentStorage $storage,
+        private PipedriveApplication $pipedrive,
     ) {}
 
     /**
@@ -147,6 +148,9 @@ class ApplicationService
 
         if ($state['signed']) {
             $application->update(['signed_at' => now(), 'status' => 'signed', 'ghl_error' => null]);
+
+            // Signed: the deal goes to Pipedrive now, with or without documents
+            \App\Jobs\MerchantApplication\PushApplicationToPipedrive::dispatchFor($application);
         }
 
         return $application;
@@ -284,6 +288,10 @@ class ApplicationService
                 'new_location' => $application->new_location,
                 'status' => 'processing',
                 'stage' => 'upload',
+                // The deal made when the agreement was signed: the pipeline adds the documents to it
+                'pipedrive_person_id' => $application->pipedrive_deal_id ? $application->pipedrive_person_id : null,
+                'pipedrive_org_id' => $application->pipedrive_deal_id ? $application->pipedrive_org_id : null,
+                'pipedrive_deal_id' => $application->pipedrive_deal_id,
             ]);
 
             $lead->update(['payload' => ['intake' => ['files' => $files, 'result' => [
@@ -323,6 +331,13 @@ class ApplicationService
             'business' => $this->eligibility->rating($place['rating']),
             'establishment_type' => $this->eligibility->type($input['establishment_type']),
         ];
+
+        try {
+            $checks['existing'] = $this->pipedrive->existingCheck($place);
+        } catch (\Throwable $e) {
+            Log::warning('Merchant application: Pipedrive address check failed', ['error' => $e->getMessage()]);
+            $checks['existing'] = ['ok' => false, 'message' => "We couldn't finish our checks just now. Please try again in a minute."];
+        }
 
         try {
             $checks['pipeline'] = $this->eligibility->pipeline(Str::lower($input['owner_email']), $input['owner_phone'], $ownContactId);

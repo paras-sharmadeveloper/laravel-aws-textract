@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('apply')->name('apply.')->group(function () {
     Route::get('search/business', BusinessSearchController::class)->middleware('throttle:apply-search')->name('search');
+    Route::get('check/business', \App\Http\Controllers\MerchantApplication\BusinessCheckController::class)->middleware('throttle:apply-search')->name('check');
     Route::post('business', [ApplicationController::class, 'store'])->middleware('throttle:apply-submit')->name('store');
     Route::get('link/{token}', [ApplicationController::class, 'link'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:apply-submit')->name('link');
 
