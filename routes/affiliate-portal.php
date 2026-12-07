@@ -20,6 +20,8 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::post('/forgot-password', [AffiliatePortal\AuthController::class, 'sendReset'])->middleware('throttle:portal-auth')->name('password.email');
         Route::get('/reset-password/{token}', [AffiliatePortal\AuthController::class, 'showReset'])->name('password.reset');
         Route::post('/reset-password/{token}', [AffiliatePortal\AuthController::class, 'reset'])->middleware('throttle:portal-auth')->name('password.update');
+        Route::get('/welcome/{token}', [AffiliatePortal\WelcomeController::class, 'show'])->name('welcome');
+        Route::post('/welcome/{token}', [AffiliatePortal\WelcomeController::class, 'store'])->middleware('throttle:portal-auth')->name('welcome.store');
     });
 
     Route::middleware(Authenticate::class)->group(function () {

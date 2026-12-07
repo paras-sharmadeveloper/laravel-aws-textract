@@ -46,6 +46,7 @@ class DealService
         DB::transaction(function () use ($deal, $stage, $waitingOnAffiliate) {
             $deal->update(['stage' => $stage, 'stage_changed_at' => now(), 'waiting_on_affiliate' => $waitingOnAffiliate]);
             $deal->events()->create(['stage' => $stage, 'occurred_at' => now()]);
+            if ($stage !== 'referred') \App\Support\AffiliatePortal\DocumentsPending::clear($deal);
 
             if ($deal->affiliate_id) {
                 PortalNotification::create([

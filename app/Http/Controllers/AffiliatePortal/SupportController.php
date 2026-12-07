@@ -14,7 +14,7 @@ class SupportController extends PortalController
         return view('affiliate-portal.support', ['account' => $this->account(), 'deals' => $this->dealOptions()]);
     }
 
-    /** [TODO] Email the support team about new tickets once the address is decided. */
+    /** Saves the ticket and emails it to affiliate-portal.support_email. */
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -36,12 +36,13 @@ class SupportController extends PortalController
             ];
         }
 
-        SupportTicket::create($attachment + [
+        $ticket = SupportTicket::create($attachment + [
             'affiliate_id' => $this->affiliateId(),
             'portal_deal_id' => $deal?->id,
             'category' => $data['category'],
             'message' => $data['message'],
         ]);
+        \App\Support\AffiliatePortal\SupportTicketMailer::send($ticket, $this->account());
 
         return redirect()->route('portal.support')->with('success', 'Message sent. We reply to your account email the same business day.');
     }

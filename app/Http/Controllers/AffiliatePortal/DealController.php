@@ -100,6 +100,8 @@ class DealController extends PortalController
             'owner_email' => 'nullable|required_if:method,link|email|max:255',
         ], ['owner_email.required_if' => 'Add the email to send the link to.', 'owner_phone.required_if' => 'Add the cell to send the link to.']);
 
+        if ($data['method'] !== 'now') \App\Support\AffiliatePortal\DocumentsPending::notify($deal, $data['method']);
+
         return match ($data['method']) {
             'now' => redirect()->route('portal.deals.upload', $deal),
             'link' => $this->sendOwnerLink($deal, $data['owner_email'], $this->phoneDigits($data['owner_phone'])),

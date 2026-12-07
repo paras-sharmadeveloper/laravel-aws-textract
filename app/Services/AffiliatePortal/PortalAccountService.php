@@ -19,6 +19,7 @@ class PortalAccountService
     public static function validate(Request $request, ?Affiliate $affiliate = null): array
     {
         $account = $affiliate ? PortalAccount::where('affiliate_id', $affiliate->id)->first() : null;
+        \App\Support\AffiliatePortal\PortalInvite::prepare($request, $account);
 
         $username = PortalAccount::normalizeUsername($request->input('portal_username'));
 
@@ -81,7 +82,7 @@ class PortalAccountService
             return $changed;
         }
 
-        PortalAccount::create($attributes + ['affiliate_id' => $affiliate->id]);
+        \App\Support\AffiliatePortal\PortalInvite::send(PortalAccount::create($attributes + ['affiliate_id' => $affiliate->id]));
 
         return true;
     }

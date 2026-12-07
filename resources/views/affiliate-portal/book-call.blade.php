@@ -50,7 +50,12 @@
         </div>
 
         @if ($scheduler)
-            <div class="call-embed">
+            {{-- The loader sits behind the iframe, so it shows until the calendar paints even without JavaScript --}}
+            <div class="call-embed" id="callEmbed" aria-busy="true">
+                <div class="call-loading" role="status">
+                    <span class="call-spinner" aria-hidden="true"></span>
+                    <span>Loading the calendar…</span>
+                </div>
                 <iframe src="{{ $scheduler }}" title="Book a call with DPS Payments (Pipedrive Scheduler)" loading="lazy"
                     referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
             </div>
@@ -61,3 +66,16 @@
         @endif
     </section>
 @endsection
+
+@push('scripts')
+    <script>
+        (function() {
+            const embed = document.getElementById('callEmbed');
+            if (!embed) return;
+            embed.querySelector('iframe').addEventListener('load', function() {
+                embed.setAttribute('aria-busy', 'false');
+                embed.classList.add('is-loaded');
+            });
+        })();
+    </script>
+@endpush

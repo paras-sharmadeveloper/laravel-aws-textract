@@ -36,6 +36,9 @@ return [
     // Pipedrive Scheduler booking link shown on Book a call (https://<company>.pipedrive.com/scheduler/...)
     'scheduler_url' => env('PIPEDRIVE_SCHEDULER_URL'),
 
+    // Support requests from the portal are emailed here
+    'support_email' => env('AFFILIATE_PORTAL_SUPPORT_EMAIL', 'teams@dpspayments.com'),
+
     // [TODO] Real account-executive details. Shown on My deals, Book a call and Support.
     'rep' => [
         'name' => env('AFFILIATE_PORTAL_REP_NAME', '[Rep Name]'),

@@ -17,6 +17,7 @@
         <span class="error-text">{{ $message }}</span>
     @enderror
 </div>
+@include('affiliate-portal.admin.invite-field')
 <div class="field">
     <label for="portal_password">{{ $portalAccount ? 'New portal password' : 'Portal password' }} <span class="muted">(optional)</span></label>
     <input id="portal_password" name="portal_password" type="password" class="input" autocomplete="new-password" minlength="8">
