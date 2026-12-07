@@ -60,9 +60,17 @@ class ApplicationController extends Controller
             return response()->view('merchant-application.locked', ['application' => $application], 403);
         }
 
+        $step = $application->currentStep();
+
+        // "Change details" from Step 2 shows the Step 1 form again until the agreement is signed
+        if ($step === 2 && $request->boolean('edit')) {
+            $step = 1;
+        }
+
         return view('merchant-application.show', [
             'application' => $application->load('files', 'affiliate'),
-            'step' => $application->currentStep(),
+            'affiliate' => $application->affiliate,
+            'step' => $step,
         ]);
     }
 

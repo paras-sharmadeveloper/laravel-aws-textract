@@ -34,6 +34,12 @@ return [
         'Catering only', 'Ghost kitchen', 'Food hall', 'Food truck',
     ],
 
+    // Version of the Merchant Program Terms the agreement is signed against
+    'agreement_version' => '2026.12',
+
+    // Dates on the application pages
+    'timezone' => 'America/New_York',
+
     // "Finish later" upload link
     'upload_link_days' => 7,
 
