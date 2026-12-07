@@ -20,6 +20,11 @@ class DealPusher
 
     public function push(Deal $deal): void
     {
+        // A lead from the affiliate's link already has its Pipedrive deal from the lead flow
+        if ($deal->lead_id) {
+            return;
+        }
+
         // One push per deal at a time, so two jobs never both create the deal
         Cache::lock("affiliate-portal:pipedrive-push:{$deal->id}", 300)->block(30, function () use ($deal) {
             $deal->refresh();

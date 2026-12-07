@@ -76,9 +76,9 @@ html:has(.portal-auth) {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    height: 52px;
     margin: 10px 0 6px;
-    border-radius: 26px;
+    padding: 20px 20px;
+    border-radius: 30px;
     background: var(--gold-2);
     color: var(--forest);
     font-size: 16px;

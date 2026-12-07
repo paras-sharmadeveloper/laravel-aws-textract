@@ -32,7 +32,7 @@ class AffiliatePortalPipedriveSync extends Command
         $failed = 0;
 
         if (!$only || $only === 'push') {
-            $pending = Deal::where(fn($q) => $q->whereNull('pipedrive_deal_id')
+            $pending = Deal::whereNull('lead_id')->where(fn($q) => $q->whereNull('pipedrive_deal_id')
                 ->orWhere(fn($q) => $q->where('stage', '!=', 'referred')->whereHas('documents', fn($d) => $d->whereNull('pipedrive_file_id'))))
                 ->orderBy('id')->get();
 
@@ -48,6 +48,7 @@ class AffiliatePortalPipedriveSync extends Command
         }
 
         if (!$only || $only === 'stages') {
+            $this->info('Added ' . app(\App\Services\AffiliatePortal\LeadDeals::class)->importAll() . ' lead(s) from affiliate links.');
             $this->info('Refreshed ' . $puller->pullOpen() . ' open deal(s).');
         }
 
