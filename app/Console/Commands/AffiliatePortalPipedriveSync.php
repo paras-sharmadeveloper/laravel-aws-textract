@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\AffiliatePortal\Deal;
+use App\Services\AffiliatePortal\Pipedrive\CommissionSync;
+use App\Services\AffiliatePortal\Pipedrive\DealPuller;
+use App\Services\AffiliatePortal\Pipedrive\DealPusher;
+use App\Services\AffiliatePortal\Pipedrive\PipedriveClient;
+use Illuminate\Console\Command;
+
+/**
+ * Fallback for the webhook (scheduled every 15 minutes): sends portal deals and documents
+ * that did not reach Pipedrive yet, refreshes the stage of open deals, and syncs commissions
+ * from won deals.
+ */
+class AffiliatePortalPipedriveSync extends Command
+{
+    protected $signature = 'portal:pipedrive-sync {--only= : push, stages or commissions}';
+
+    protected $description = 'Sync affiliate portal deals, stages and commissions with Pipedrive';
+
+    public function handle(PipedriveClient $api, DealPusher $pusher, DealPuller $puller, CommissionSync $commissions): int
+    {
+        if (!$api->configured()) {
+            $this->warn('Pipedrive sync is off or not configured.');
+
+            return self::SUCCESS;
+        }
+
+        $only = $this->option('only');
+        $failed = 0;
+
+        if (!$only || $only === 'push') {
+            $pending = Deal::where(fn($q) => $q->whereNull('pipedrive_deal_id')
+                ->orWhere(fn($q) => $q->where('stage', '!=', 'referred')->whereHas('documents', fn($d) => $d->whereNull('pipedrive_file_id'))))
+                ->orderBy('id')->get();
+
+            foreach ($pending as $deal) {
+                try {
+                    $pusher->push($deal);
+                } catch (\Throwable $e) {
+                    $failed++;
+                    $this->error("Deal {$deal->id}: {$e->getMessage()}");
+                }
+            }
+            $this->info("Pushed {$pending->count()} deal(s).");
+        }
+
+        if (!$only || $only === 'stages') {
+            $this->info('Refreshed ' . $puller->pullOpen() . ' open deal(s).');
+        }
+
+        if (!$only || $only === 'commissions') {
+            $this->info('Synced ' . $commissions->syncAll() . ' commission(s) from won deals.');
+        }
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+}

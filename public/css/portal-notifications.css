@@ -1,0 +1,141 @@
+/*
+ * Affiliate portal Notifications (design: Notifications.dc.html).
+ * Toolbar and table come from portal-commissions.css; this file adds what is different.
+ */
+
+.note-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.portal .comm-btn:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+/* Keeps the hidden "Actions" header label inside the scroll box on small screens */
+.comm-scroll {
+    position: relative;
+}
+
+.note-table {
+    min-width: 760px;
+}
+
+.note-table th,
+.note-table td {
+    padding-left: 20px;
+    padding-right: 20px;
+    vertical-align: top;
+}
+
+.note-table .note-date {
+    width: 210px;
+}
+
+.note-table .note-status {
+    width: 150px;
+}
+
+.note-table .note-actions {
+    width: 120px;
+}
+
+.note-table tr.is-unread td {
+    background: var(--field);
+}
+
+.note-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.note-text strong {
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.note-table tr.is-unread .note-text strong {
+    font-weight: 600;
+}
+
+.note-text > span {
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.note-text a {
+    font-size: 14px;
+}
+
+.note-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.note-badge.is-waiting {
+    border: 1px solid #E8C99A;
+    background: #FDEEDC;
+    color: #8A3B12;
+}
+
+.note-badge.is-unread {
+    border: 1px solid #BCCFE6;
+    background: #E6EDF6;
+    color: #2F5E9E;
+}
+
+.note-badge.is-read {
+    border: 1px solid #E2D9C4;
+    background: #F1EADA;
+    color: var(--muted);
+}
+
+.note-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.note-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #D8CFBA;
+    border-radius: 10px;
+    background: var(--field);
+    color: var(--ink-2);
+    cursor: pointer;
+}
+
+.note-icon:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+.note-icon.is-danger {
+    border-color: #E8C2B0;
+    color: #A2462A;
+}
+
+.note-icon:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+}
+
+@media (max-width: 600px) {
+    .note-filters,
+    .note-filters .comm-search {
+        width: 100%;
+    }
+}

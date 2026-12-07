@@ -1,0 +1,211 @@
+/*
+ * Affiliate portal Support (design: Support.dc.html).
+ * Section, fields and inputs come from portal-submit.css; this file adds what is different.
+ */
+
+.support-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
+    max-width: 1440px;
+}
+
+.support-form-card {
+    flex: 1;
+    min-width: 0;
+}
+
+.support-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.support-message {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #D8CFBA;
+    border-radius: 12px;
+    background: var(--field);
+}
+
+.support-message:focus-within {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+}
+
+.support-message textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink);
+    resize: vertical;
+}
+
+.support-message textarea:focus {
+    outline: 0;
+}
+
+.support-message-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid #E2D9C4;
+    background: #F7F1E3;
+}
+
+.support-attach {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+
+.support-attach span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.support-attach input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.support-attach:focus-within {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.support-count {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.portal .support-send {
+    height: 54px;
+    padding: 0 30px;
+    border-radius: 27px;
+    font-size: 16px;
+}
+
+.portal .support-send:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.support-aside {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 380px;
+    flex-shrink: 0;
+}
+
+.support-kicker {
+    font-size: 12px;
+    letter-spacing: 3px;
+}
+
+.support-rep {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px 26px;
+    border-radius: 20px;
+    background: var(--forest);
+    color: #F4EEE0;
+}
+
+.support-rep .support-kicker {
+    color: #BFA15A;
+}
+
+.support-rep strong {
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 400;
+    line-height: 1.1;
+    color: #FBF8EE;
+}
+
+.support-rep > span:not(.support-kicker) {
+    font-size: 15px;
+    color: #C4C4B8;
+    overflow-wrap: anywhere;
+}
+
+.portal .support-rep span a {
+    color: #E4E2D8;
+    text-decoration: underline;
+}
+
+.portal a.support-call {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    margin-top: 4px;
+    border-radius: 24px;
+    background: #C9AD62;
+    color: var(--forest);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.support-quick {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px 24px;
+    border: 1px solid #E2D9C4;
+    border-radius: 18px;
+    background: var(--paper);
+}
+
+.support-quick .support-kicker {
+    color: var(--muted);
+}
+
+.portal .support-quick a {
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.support-rep a:focus-visible,
+.support-quick a:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+@media (max-width: 1200px) {
+    .support-layout {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .support-aside {
+        position: static;
+        width: auto;
+    }
+}

@@ -51,6 +51,7 @@
             <span class="error-text">{{ $message }}</span>
         @enderror
     </div>
+    @include('affiliate-portal.admin.login-fields', ['affiliate' => $affiliate])
 </div>
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 20px">
     <label class="check">

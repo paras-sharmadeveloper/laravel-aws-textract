@@ -1,0 +1,62 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Merchant Application (3 steps)
+|--------------------------------------------------------------------------
+|
+| Settings for the merchant application at / and /{affiliate-slug}:
+| 1 Your business, 2 Review and Sign (GoHighLevel), 3 Documents.
+| Only read by code under App\...\MerchantApplication.
+|
+*/
+
+return [
+
+    // Google Places (New) key. Server-side only, never sent to the browser.
+    'google_places_key' => env('GOOGLE_PLACES_API_KEY', env('Google_MAPS_API_KEY')),
+
+    // Google place types that count as hospitality. Every other result is dropped.
+    'place_types' => ['restaurant', 'bar', 'cafe', 'bakery', 'night_club', 'meal_takeaway', 'meal_delivery'],
+
+    // Lowest Google rating that can apply. A business with no rating cannot apply.
+    'min_rating' => 4.0,
+
+    // Establishment type dropdown, chosen by the applicant
+    'establishment_types' => [
+        'Casual / Sit-down', 'Fine dining', 'Quick service', 'Café / Bakery', 'Bar / Cocktail bar', 'Nightclub',
+        'Catering only', 'Ghost kitchen', 'Food hall', 'Food truck', 'Other',
+    ],
+
+    // Types that pass the "Eligible type" check
+    'eligible_types' => [
+        'Casual / Sit-down', 'Fine dining', 'Quick service', 'Café / Bakery', 'Bar / Cocktail bar', 'Nightclub',
+        'Catering only', 'Ghost kitchen', 'Food hall', 'Food truck',
+    ],
+
+    // Version of the Merchant Program Terms the agreement is signed against
+    'agreement_version' => '2026.12',
+
+    // Dates on the application pages
+    'timezone' => 'America/New_York',
+
+    // "Finish later" upload link
+    'upload_link_days' => 7,
+
+    // GoHighLevel: contact, pipeline check and the agreement (Documents & Contracts)
+    'ghl' => [
+        'base_url' => env('GHL_BASE_URL', 'https://services.leadconnectorhq.com'),
+        'api_key' => env('GHL_API_KEY'),
+        'location_id' => env('GHL_LOCATION_ID'),
+        // [TODO] Confirm against the live account: the API version the Private Integration accepts
+        'version' => env('GHL_API_VERSION', '2021-07-28'),
+        // Documents & Contracts template for the Merchant Program Application and Agreement
+        'agreement_template_id' => env('GHL_AGREEMENT_TEMPLATE_ID'),
+        // GHL user the agreement is sent from
+        'user_id' => env('GHL_USER_ID'),
+        // Shared secret the "Document signed" workflow webhook sends in the X-Webhook-Secret header
+        'webhook_secret' => env('GHL_WEBHOOK_SECRET'),
+        // Tag put on contacts this form creates
+        'contact_tag' => 'merchant-application',
+    ],
+];

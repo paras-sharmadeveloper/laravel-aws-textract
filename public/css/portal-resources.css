@@ -1,0 +1,144 @@
+/*
+ * Affiliate portal Resources (design: Resources.dc.html).
+ */
+
+.res-group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 1280px;
+}
+
+.res-kicker {
+    margin: 8px 0 0;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 3px;
+    color: var(--muted);
+}
+
+.res-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.res-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 22px 24px;
+    border: 1px solid #E2D9C4;
+    border-radius: 18px;
+    background: var(--paper);
+}
+
+.res-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+}
+
+.res-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.res-text strong {
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1.15;
+}
+
+.res-text span {
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.portal .res-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    height: 46px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 23px;
+    background: var(--forest);
+    color: var(--cream);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.portal .res-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.res-soon {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border: 1px dashed var(--dash);
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+    .res-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .res-card {
+        flex-wrap: wrap;
+    }
+
+    .res-text {
+        flex-basis: calc(100% - 74px);
+    }
+}
+
+/* Text resource page */
+.res-article {
+    max-width: 760px;
+    margin-bottom: 28px;
+    padding: 28px 32px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+    font-size: 16px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.res-article p {
+    margin: 0 0 14px;
+}
+
+.res-article p:last-child {
+    margin-bottom: 0;
+}
+
+@media (max-width: 700px) {
+    .res-article {
+        padding: 22px 18px;
+    }
+}

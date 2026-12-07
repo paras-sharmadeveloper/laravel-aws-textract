@@ -1,0 +1,198 @@
+/*
+ * Affiliate portal Book a call (design: BookCall.dc.html), with the Pipedrive Scheduler embed.
+ */
+
+.call-rep {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    max-width: 1180px;
+    padding: 26px 30px;
+    border-radius: 22px;
+    background: var(--forest);
+    color: #F4EEE0;
+}
+
+.call-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    background: #BFA15A;
+    color: var(--forest);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.call-rep-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+}
+
+.call-kicker {
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: #BFA15A;
+}
+
+.call-rep-text strong {
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 500;
+    color: #FBF8EE;
+}
+
+.call-rep-text > span:last-child {
+    font-size: 15px;
+    color: #C4C4B8;
+}
+
+.call-rep-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.portal a.call-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 46px;
+    padding: 0 20px;
+    border: 1px solid #34443A;
+    border-radius: 23px;
+    background: #1C2922;
+    color: #FBF8EE;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.portal a.call-btn.is-light {
+    border-color: #C9AD62;
+    background: #C9AD62;
+    color: var(--forest);
+}
+
+.portal a.call-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.call-card {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 1180px;
+    padding: 32px 36px;
+    border: 1px solid #E6DECB;
+    border-radius: 22px;
+    background: var(--paper);
+}
+
+.call-card-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.call-card h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 500;
+}
+
+.call-card-head p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.call-embed {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #FFFFFF;
+}
+
+.call-embed {
+    position: relative;
+}
+
+.call-embed iframe {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: 720px;
+    border: 0;
+    background: transparent;
+}
+
+.call-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.call-embed.is-loaded .call-loading {
+    display: none;
+}
+
+.call-spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--line);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: call-spin .9s linear infinite;
+}
+
+@keyframes call-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .call-spinner {
+        animation-duration: 2.4s;
+    }
+}
+
+.call-empty {
+    margin: 0;
+    padding: 22px 24px;
+    border: 1px dashed var(--dash);
+    border-radius: 14px;
+    background: var(--tile);
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+    .call-rep {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 24px 20px;
+    }
+
+    .call-card {
+        padding: 24px 16px;
+    }
+
+    .call-embed iframe {
+        height: 820px;
+    }
+}

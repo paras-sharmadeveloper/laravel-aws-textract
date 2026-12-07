@@ -82,6 +82,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 });
 
+require __DIR__ . '/affiliate-portal.php';
+require __DIR__ . '/merchant-application.php';
+
 /*
 |--------------------------------------------------------------------------
 | AFFILIATE LINKS — keep last, e.g. /affiliate/johnsmith and /johnsmith
