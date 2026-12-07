@@ -749,3 +749,136 @@
         gap: 2px;
     }
 }
+
+/* ---------- Step 3: documents ---------- */
+.ma .ma-docs {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.ma .ma-h3,
+.ma .ma-docs .step-title h3 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 34px;
+}
+
+.ma .ma-docs-head {
+    align-items: center;
+}
+
+.ma .ma-info {
+    background: #EEF3F8;
+    border: 1px solid #C6D3E2;
+    color: var(--navy);
+}
+
+.ma .ma-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ma .ma-zone .upload {
+    border-style: dashed;
+}
+
+.ma .ma-zone .upload.is-dragover {
+    border-color: var(--gold);
+    background: #FFF6E6;
+}
+
+.ma .ma-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ma .ma-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+}
+
+.ma .ma-count {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ma .ma-months {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.ma .ma-months div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.ma .ma-months span {
+    height: 6px;
+    border-radius: 3px;
+    background: #DCD2BC;
+    transition: background .2s;
+}
+
+.ma .ma-months .on span {
+    background: var(--green);
+}
+
+.ma .chip-failed em {
+    color: var(--red);
+    font-weight: 600;
+}
+
+.ma .chip span {
+    max-width: 260px;
+}
+
+.ma .ma-later {
+    padding-top: 28px;
+}
+
+.ma .submit-panel .checklist li[hidden] {
+    display: none;
+}
+
+/* Submitted */
+.ma .ma-done-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 28px;
+    background: #3D8B4F;
+    color: #FFFFFF;
+}
+
+.ma .ma-next {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 20px 22px;
+    border-radius: 14px;
+    background: var(--tile);
+    list-style: none;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+    .ma .ma-docs .grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
