@@ -1205,3 +1205,149 @@ legend.submit-section-head + * {
 .owner-foot {
     font-size: 13px;
 }
+
+/* ---------- Step 2: "Upload them now" in place (design: SubmitDocs.dc.html, Required) ---------- */
+
+.deal-method {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    max-width: 1180px;
+}
+
+.deal-method:has(input[value="now"]:checked) .method-foot {
+    display: none;
+}
+
+.docs-required-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.docs-newloc {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--ink-2);
+}
+
+.docs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.docs-item {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.docs-item.is-wide {
+    grid-column: 1 / -1;
+}
+
+.docs-zone {
+    position: relative;
+    padding: 16px 18px;
+    background: var(--field);
+}
+
+.docs-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.docs-text > span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.docs-zone strong {
+    font-size: 15px;
+}
+
+.docs-count {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--ink-2);
+}
+
+.docs-recommended {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+}
+
+.docs-rec-head {
+    display: flex;
+    align-items: center;
+}
+
+.docs-rec-head .method-tag.outline {
+    margin-left: 10px;
+}
+
+.docs-recommended p {
+    margin: 0 0 6px;
+}
+
+.docs-foot {
+    align-items: center;
+}
+
+.docs-submit {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.docs-score {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.docs-score strong {
+    color: var(--ink);
+}
+
+.docs-score .score-bar {
+    width: 90px;
+    background: var(--sand);
+}
+
+.docs-note {
+    margin: -12px 0 0;
+    text-align: right;
+}
+
+@media (max-width: 760px) {
+    .docs-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .docs-submit,
+    .docs-submit form,
+    .docs-submit .submit-cta {
+        width: 100%;
+    }
+
+    .docs-note {
+        text-align: left;
+    }
+}
