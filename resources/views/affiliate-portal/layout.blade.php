@@ -31,13 +31,15 @@
     ];
     $waiting = \App\Models\MerchantApplication\Application::where('affiliate_id', $account->affiliate_id)
         ->whereNotNull('signed_at')->where('status', '!=', 'complete')->count();
-    $item = function ($label, $route, $view, $icon, $active) use ($icons, $waiting) {
+    // Submit a deal steps light up the gold button (design: ring around it), not "My deals"
+    $submitting = request()->routeIs('portal.deals.create', 'portal.deals.documents', 'portal.deals.upload');
+    $item = function ($label, $route, $view, $icon, $active) use ($icons, $waiting, $submitting) {
         $svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $icons[$icon] . '</svg>';
         if ($view && !view()->exists($view)) {
             return '<span class="is-soon" aria-disabled="true">' . $svg . '<span>' . e($label) . '</span><span class="soon">SOON</span></span>';
         }
         $count = $icon === 'applications' && $waiting ? '<span class="count" aria-label="' . $waiting . ' waiting on documents">' . $waiting . '</span>' : '';
-        $current = request()->routeIs($active) ? ' aria-current="page"' : '';
+        $current = request()->routeIs($active) && !($submitting && $route === 'portal.deals.index') ? ' aria-current="page"' : '';
 
         return '<a href="' . e(route($route)) . '"' . $current . '>' . $svg . '<span>' . e($label) . '</span>' . $count . '</a>';
     };
@@ -65,7 +67,7 @@
             <a href="{{ route('portal.applications.index') }}" class="portal-brand"><b>DPS</b><span>AFFILIATE PORTAL</span></a>
             <div class="portal-hello">Hey {{ $account->firstName() }}!</div>
             @if (view()->exists('affiliate-portal.deals.create'))
-                <a href="{{ route('portal.deals.create') }}" class="portal-cta">
+                <a href="{{ route('portal.deals.create') }}" class="portal-cta" @if ($submitting) aria-current="page" @endif>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>Submit a deal
                 </a>
             @endif

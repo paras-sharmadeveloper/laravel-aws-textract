@@ -115,4 +115,19 @@ class SubmitDealScreensTest extends PortalTestCase
         $this->get(route('portal.deals.documents', $deal))->assertNotFound();
         $this->get(route('portal.deals.upload', $deal))->assertNotFound();
     }
+
+    public function test_sidebar_marks_submit_a_deal_as_current_on_its_steps(): void
+    {
+        $deal = $this->makeDeal($this->signIn());
+
+        foreach ([route('portal.deals.create'), route('portal.deals.documents', $deal)] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/class="portal-cta"\s+aria-current="page"/', $html);
+            $this->assertDoesNotMatchRegularExpression('/aria-current="page"><svg[^>]*>.*?<\/svg><span>My deals/s', $html);
+        }
+
+        $html = $this->get(route('portal.deals.index'))->getContent();
+        $this->assertDoesNotMatchRegularExpression('/class="portal-cta"\s+aria-current/', $html);
+        $this->assertMatchesRegularExpression('/aria-current="page"><svg[^>]*>.*?<\/svg><span>My deals/s', $html);
+    }
 }

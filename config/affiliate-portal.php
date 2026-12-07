@@ -41,7 +41,7 @@ return [
 
     // [TODO] Real account-executive details. Shown on My deals, Book a call and Support.
     'rep' => [
-        'name' => env('AFFILIATE_PORTAL_REP_NAME', '[Rep Name]'),
+        'name' => env('AFFILIATE_PORTAL_REP_NAME', 'Desh Singh'),
         'email' => env('AFFILIATE_PORTAL_REP_EMAIL', 'info@dpspayments.com'),
         'phone' => env('AFFILIATE_PORTAL_REP_PHONE', '(646) 825-4477'),
     ],
