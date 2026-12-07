@@ -64,7 +64,7 @@
                         </svg><span class="label">Affiliates</span>
                     </a>
                 @endcan
-                
+                @include('affiliate-portal.admin.nav')
                 <div class="nav-label">Settings</div>
                 @can('integrations.view')
                     <a href="{{ route('admin.integrations') }}" title="Integrations"

@@ -61,6 +61,8 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::post('/book-a-call', [AffiliatePortal\CallController::class, 'store'])->middleware('throttle:portal-actions')->name('calls.store');
 
         Route::get('/resources', [AffiliatePortal\ResourceController::class, 'index'])->name('resources');
+        Route::get('/resources/{resource}', [AffiliatePortal\ResourceFileController::class, 'show'])->whereNumber('resource')->name('resources.show');
+        Route::get('/resources/{resource}/file', [AffiliatePortal\ResourceFileController::class, 'file'])->whereNumber('resource')->name('resources.file');
 
         Route::get('/support', [AffiliatePortal\SupportController::class, 'show'])->name('support');
         Route::post('/support', [AffiliatePortal\SupportController::class, 'store'])->middleware('throttle:portal-actions')->name('support.store');
@@ -73,4 +75,14 @@ Route::prefix('u')->name('portal.owner.')->middleware('throttle:portal-uploads')
     Route::post('/{token}/files', [AffiliatePortal\OwnerUploadController::class, 'store'])->where('token', '[A-Za-z0-9]{40}')->name('files.store');
     Route::delete('/{token}/files/{document}', [AffiliatePortal\OwnerFileController::class, 'destroy'])->where(['token' => '[A-Za-z0-9]{40}', 'document' => '[0-9]+'])->name('files.destroy');
     Route::post('/{token}/submit', [AffiliatePortal\OwnerUploadController::class, 'submit'])->where('token', '[A-Za-z0-9]{40}')->name('submit');
+});
+
+// Admin → Resources: what every affiliate sees on the portal's Resources screen
+Route::prefix('admin/resources')->name('admin.resources.')->middleware(['auth', 'can:affiliates.manage'])->group(function () {
+    Route::get('/', [AffiliatePortal\Admin\ResourceController::class, 'index'])->name('index');
+    Route::post('/', [AffiliatePortal\Admin\ResourceController::class, 'store'])->name('store');
+    Route::get('/{resource}/edit', [AffiliatePortal\Admin\ResourceController::class, 'edit'])->whereNumber('resource')->name('edit');
+    Route::put('/{resource}', [AffiliatePortal\Admin\ResourceController::class, 'update'])->whereNumber('resource')->name('update');
+    Route::delete('/{resource}', [AffiliatePortal\Admin\ResourceController::class, 'destroy'])->whereNumber('resource')->name('destroy');
+    Route::get('/{resource}/file', [AffiliatePortal\Admin\ResourceController::class, 'file'])->whereNumber('resource')->name('file');
 });

@@ -115,3 +115,30 @@
         flex-basis: calc(100% - 74px);
     }
 }
+
+/* Text resource page */
+.res-article {
+    max-width: 760px;
+    margin-bottom: 28px;
+    padding: 28px 32px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+    font-size: 16px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.res-article p {
+    margin: 0 0 14px;
+}
+
+.res-article p:last-child {
+    margin-bottom: 0;
+}
+
+@media (max-width: 700px) {
+    .res-article {
+        padding: 22px 18px;
+    }
+}
