@@ -20,6 +20,9 @@ class DealController extends PortalController
      */
     public function index(Request $request)
     {
+        // Leads sent through the affiliate's link show here too
+        app(\App\Services\AffiliatePortal\LeadDeals::class)->importFor($this->affiliateId());
+
         $all = Deal::forAffiliate($this->affiliateId())->with('documents:id,portal_deal_id,category')->latest('id')->get();
 
         $term = trim((string) $request->query('q'));
