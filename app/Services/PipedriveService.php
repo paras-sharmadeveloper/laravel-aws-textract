@@ -414,7 +414,9 @@ class PipedriveService
         }
 
         $affiliatePersonId = $affiliate ? $this->affiliatePersonId($affiliate) : null;
-        $dealId = $this->createDeal($data, $personId, $orgId, $affiliatePersonId, $affiliate);
+        // Merchant application: the deal was made when the agreement was signed, so it gets the details instead
+        if ($dealId = $existing['deal_id'] ?? null) app(\App\Services\MerchantApplication\PipedriveApplication::class)->enrich($personId, $orgId, $data);
+        $dealId ??= $this->createDeal($data, $personId, $orgId, $affiliatePersonId, $affiliate);
 
         $uploaded = [];
 

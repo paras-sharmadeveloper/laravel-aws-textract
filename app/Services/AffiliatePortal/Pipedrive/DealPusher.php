@@ -20,8 +20,8 @@ class DealPusher
 
     public function push(Deal $deal): void
     {
-        // A lead from the affiliate's link already has its Pipedrive deal from the lead flow
-        if ($deal->lead_id) {
+        // Leads from the affiliate's link and deals brought in from Pipedrive already live there
+        if ($deal->lead_id || $deal->source === DealImporter::SOURCE) {
             return;
         }
 
@@ -93,7 +93,8 @@ class DealPusher
         $deal->forceFill(['pipedrive_deal_id' => $dealId])->save();
     }
 
-    private function affiliateFields(Affiliate $affiliate): array
+    /** The deal fields that credit the affiliate: Affiliate person, channel and channel id. */
+    public function affiliateFields(Affiliate $affiliate): array
     {
         $fields = ['channel_id' => $affiliate->link()];
 
@@ -112,7 +113,8 @@ class DealPusher
         return $fields;
     }
 
-    private function findOrCreatePerson(?string $email, array $data): int
+    /** The Pipedrive person with this email, or a new one. */
+    public function findOrCreatePerson(?string $email, array $data): int
     {
         if (filled($email)) {
             $found = $this->api->get('/persons/search', ['term' => $email, 'fields' => 'email', 'exact_match' => 'true', 'limit' => 1]);

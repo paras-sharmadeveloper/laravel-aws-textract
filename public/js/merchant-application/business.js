@@ -190,6 +190,7 @@
         setState('empty');
         status.textContent = place.name + ' selected.';
         $('changeBusiness').focus();
+        checkExisting(place.place_id);
         update();
     }
 
@@ -202,6 +203,7 @@
         list.innerHTML = '';
         setState('empty');
         input.focus();
+        existing = { placeId: '', state: 'idle', message: '' };
         update();
     });
 
@@ -260,6 +262,60 @@
         return true;
     }
 
+    // Already in our system: asked of the server as soon as a business is picked
+    let existing = { placeId: '', state: 'idle', message: '' };
+
+    async function checkExisting(placeId) {
+        existing = { placeId: placeId, state: 'checking', message: '' };
+        update();
+
+        let state = 'error';
+        let message = "We couldn't finish our checks just now. Please try again in a minute.";
+
+        try {
+            const res = await fetch(form.dataset.checkUrl + '?place_id=' + encodeURIComponent(placeId), { headers: { 'Accept': 'application/json' } });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok) {
+                state = body.ok ? 'ok' : 'fail';
+                message = body.message || '';
+            } else if (body.message) {
+                message = body.message;
+            }
+        } catch (e) { /* network: keep the error state */ }
+
+        // A newer pick wins
+        if (existing.placeId !== placeId) return;
+        existing = { placeId: placeId, state: state, message: message };
+        update();
+    }
+
+    function existingCheck() {
+        const placeId = $('placeId').value;
+
+        if (!placeId) {
+            setCheck('checkExisting', 'waiting', 'Not already in our system', 'We check this business is not already with us.');
+            return false;
+        }
+
+        if (existing.placeId !== placeId || existing.state === 'idle') {
+            checkExisting(placeId);
+            return false;
+        }
+
+        if (existing.state === 'checking') {
+            setCheck('checkExisting', 'waiting', 'Not already in our system', 'Checking…');
+            return false;
+        }
+
+        if (existing.state === 'ok') {
+            setCheck('checkExisting', 'ok', 'Not already in our system', 'This business is not in our system yet.');
+            return true;
+        }
+
+        setCheck('checkExisting', 'fail', existing.state === 'fail' ? 'Already in our system' : 'Not already in our system', existing.message);
+        return false;
+    }
+
     // ---------- Owner fields ----------
 
     function phoneDigits() {
@@ -283,16 +339,21 @@
 
     function update() {
         const ratingOk = ratingCheck();
+        const existingOk = existingCheck();
         const typeOk = typeCheck();
         const todo = missing();
 
-        const ready = ratingOk && typeOk && !todo.length;
+        const ready = ratingOk && existingOk && typeOk && !todo.length;
         continueBtn.disabled = !ready;
 
         if (ready) {
             hint.textContent = '';
         } else if ($('placeId').value && !ratingOk) {
             hint.textContent = "This business doesn't meet the Google rating check above.";
+        } else if ($('placeId').value && existing.state === 'checking') {
+            hint.textContent = 'Checking this business…';
+        } else if ($('placeId').value && !existingOk) {
+            hint.textContent = existing.state === 'fail' ? 'This business is already in our system.' : "We couldn't finish our checks. Pick the business again to retry.";
         } else if (typeSelect.value && !typeOk) {
             hint.textContent = 'Choose an eligible establishment type.';
         } else {

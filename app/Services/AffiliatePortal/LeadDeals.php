@@ -58,6 +58,13 @@ class LeadDeals
                 return false;
             }
 
+            // The Pipedrive sync already brought this deal in: mark that card as this lead's
+            if ($existing = $this->cardFor($lead->pipedrive_deal_id)) {
+                $existing->forceFill(['lead_id' => $lead->id])->save();
+
+                return false;
+            }
+
             [$first, $last] = $this->splitName((string) $lead->owner_name);
             $at = $lead->created_at ?? now();
 
@@ -99,11 +106,27 @@ class LeadDeals
             ->whereIn('lead_id', $leads->clone()->whereNotNull('pipedrive_deal_id')->select('id'))
             ->get()
             ->each(function (Deal $deal) {
-                $id = $this->freeDealId(Lead::whereKey($deal->lead_id)->value('pipedrive_deal_id'));
-                if ($id) {
+                $pipedriveId = Lead::whereKey($deal->lead_id)->value('pipedrive_deal_id');
+
+                if ($id = $this->freeDealId($pipedriveId)) {
                     $deal->forceFill(['pipedrive_deal_id' => $id])->save();
+                } elseif ($card = $this->cardFor($pipedriveId)) {
+                    // The Pipedrive sync made a card for the same deal first: keep that one
+                    DB::transaction(function () use ($deal, $card) {
+                        $leadId = $deal->lead_id;
+                        $deal->events()->delete();
+                        $deal->forceDelete();
+                        $card->forceFill(['lead_id' => $leadId])->save();
+                    });
                 }
             });
+    }
+
+    /** The card the Pipedrive sync made for this deal, when no lead claims it yet. */
+    private function cardFor($pipedriveId): ?Deal
+    {
+        return $pipedriveId ? Deal::withTrashed()->where('pipedrive_deal_id', $pipedriveId)->whereNull('lead_id')
+            ->where('source', \App\Services\AffiliatePortal\Pipedrive\DealImporter::SOURCE)->first() : null;
     }
 
     /** A Pipedrive deal belongs to one portal deal only. */

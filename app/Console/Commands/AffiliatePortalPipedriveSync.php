@@ -32,7 +32,7 @@ class AffiliatePortalPipedriveSync extends Command
         $failed = 0;
 
         if (!$only || $only === 'push') {
-            $pending = Deal::whereNull('lead_id')->where(fn($q) => $q->whereNull('pipedrive_deal_id')
+            $pending = Deal::whereNull('lead_id')->where('source', '!=', \App\Services\AffiliatePortal\Pipedrive\DealImporter::SOURCE)->where(fn($q) => $q->whereNull('pipedrive_deal_id')
                 ->orWhere(fn($q) => $q->where('stage', '!=', 'referred')->whereHas('documents', fn($d) => $d->whereNull('pipedrive_file_id'))))
                 ->orderBy('id')->get();
 
@@ -45,11 +45,25 @@ class AffiliatePortalPipedriveSync extends Command
                 }
             }
             $this->info("Pushed {$pending->count()} deal(s).");
+
+            // Signed merchant applications whose Pipedrive deal could not be made yet
+            $signed = \App\Models\MerchantApplication\Application::whereNotNull('signed_at')->whereNull('pipedrive_deal_id')->orderBy('id')->get();
+            foreach ($signed as $application) {
+                try {
+                    app(\App\Services\MerchantApplication\PipedriveApplication::class)->push($application);
+                } catch (\Throwable $e) {
+                    $failed++;
+                    $this->error("Application {$application->id}: {$e->getMessage()}");
+                }
+            }
+            $this->info("Sent {$signed->count()} signed application(s).");
         }
 
         if (!$only || $only === 'stages') {
             $this->info('Added ' . app(\App\Services\AffiliatePortal\LeadDeals::class)->importAll() . ' lead(s) from affiliate links.');
-            $this->info('Refreshed ' . $puller->pullOpen() . ' open deal(s).');
+            $seen = $puller->importAll();
+            $this->info('Checked ' . count($seen) . ' open and won Merchants deal(s).');
+            $this->info('Refreshed ' . $puller->pullOpen($seen) . ' other linked deal(s).');
         }
 
         if (!$only || $only === 'commissions') {

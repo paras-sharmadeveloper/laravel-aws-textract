@@ -22,7 +22,7 @@
     $checkIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
 @endphp
 <form method="POST" action="{{ $application ? route('apply.update', $application) : route('apply.store') }}" id="businessForm" class="shell app-card ma-card" novalidate
-    data-search-url="{{ route('apply.search') }}" data-min-rating="{{ $minRating }}"
+    data-search-url="{{ route('apply.search') }}" data-check-url="{{ route('apply.check') }}" data-min-rating="{{ $minRating }}"
     data-eligible-types='@json(config('merchant-application.eligible_types'))'>
     @csrf
     @if ($application)
@@ -136,6 +136,13 @@
                 <div>
                     <strong data-title>{{ number_format($minRating, 1) }}+ Google rating</strong>
                     <span data-text>We check its Google rating.</span>
+                </div>
+            </li>
+            <li class="ma-check" id="checkExisting" data-state="{{ $errors->has('existing') ? 'fail' : 'waiting' }}" aria-live="polite">
+                <span class="ma-check-dot">{!! $checkIcon !!}</span>
+                <div>
+                    <strong data-title>{{ $errors->has('existing') ? 'Already in our system' : 'Not already in our system' }}</strong>
+                    <span data-text>{{ $errors->first('existing') ?: 'We check this business is not already with us.' }}</span>
                 </div>
             </li>
             <li class="ma-check" id="checkType" data-state="waiting">
