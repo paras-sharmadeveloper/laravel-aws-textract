@@ -52,6 +52,7 @@
                         </svg><span class="label">Leads</span>
                     </a>
                 @endcan
+                @include('merchant-application.admin.nav')
                 @can('affiliates.manage')
                     <a href="{{ route('admin.affiliates.index') }}" title="Affiliates"
                         class="{{ request()->routeIs('admin.affiliates.*') ? 'active' : '' }}">

@@ -42,6 +42,21 @@ class DocumentStorage
         return ['url' => $post->getFormAttributes()['action'], 'fields' => $post->getFormInputs(), 'key' => $key];
     }
 
+    /** Store a file uploaded through our own server (admin uploads). Returns its key. */
+    public function put(Application $application, \Illuminate\Http\UploadedFile $file): string
+    {
+        return Storage::disk('s3')->putFileAs(
+            rtrim($this->prefix($application), '/'),
+            $file,
+            Str::uuid() . '.' . UploadFields::extension($file->getClientOriginalName())
+        );
+    }
+
+    public function temporaryUrl(string $key): string
+    {
+        return Storage::disk('s3')->temporaryUrl($key, now()->addMinutes(15));
+    }
+
     /** Size in bytes of an uploaded object, or null when it is not there. */
     public function size(string $key): ?int
     {

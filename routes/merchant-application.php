@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MerchantApplication\AdminApplicationController;
 use App\Http\Controllers\MerchantApplication\ApplicationController;
 use App\Http\Controllers\MerchantApplication\BusinessSearchController;
 use App\Http\Controllers\MerchantApplication\GhlWebhookController;
@@ -41,3 +42,20 @@ Route::post('webhooks/ghl/agreement-signed', GhlWebhookController::class)
     ->withoutMiddleware(ValidateCsrfToken::class)
     ->middleware('throttle:apply-webhook')
     ->name('apply.webhook');
+
+// Admin portal: applications, behind the existing leads permissions
+Route::prefix('admin/applications')->name('admin.applications.')->middleware('auth')->group(function () {
+    Route::middleware('can:leads.view')->group(function () {
+        Route::get('/', [AdminApplicationController::class, 'index'])->name('index');
+        Route::get('{application}', [AdminApplicationController::class, 'show'])->whereUuid('application')->name('show');
+        Route::get('{application}/files/{file}', [AdminApplicationController::class, 'file'])->whereUuid('application')->whereNumber('file')->name('file');
+    });
+
+    Route::middleware('can:leads.retry')->prefix('{application}')->whereUuid('application')->group(function () {
+        Route::post('send-link', [AdminApplicationController::class, 'sendLink'])->name('send-link');
+        Route::post('files', [AdminApplicationController::class, 'upload'])->name('upload');
+        Route::delete('files/{file}', [AdminApplicationController::class, 'destroyFile'])->whereNumber('file')->name('files.destroy');
+        Route::post('new-location', [AdminApplicationController::class, 'newLocation'])->name('new-location');
+        Route::post('submit', [AdminApplicationController::class, 'submit'])->name('submit');
+    });
+});

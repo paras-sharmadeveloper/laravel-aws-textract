@@ -89,6 +89,19 @@ class Application extends Model
         return $this->hasMany(ApplicationFile::class, 'merchant_application_id');
     }
 
+    /** How the admin list labels each status, with the existing admin badge colour. */
+    public const ADMIN_STATUSES = [
+        'step1_done' => ['Waiting to sign', 'pending'],
+        'signed' => ['Signed, no documents', 'processing'],
+        'documents_pending' => ['Link sent', 'pending'],
+        'complete' => ['Submitted', 'completed'],
+    ];
+
+    public function adminStatus(): array
+    {
+        return self::ADMIN_STATUSES[$this->status] ?? [$this->status, 'inactive'];
+    }
+
     public function ownerName(): string
     {
         return trim("{$this->owner_first_name} {$this->owner_last_name}");
