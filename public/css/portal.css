@@ -90,6 +90,20 @@ html:has(.portal-auth) {
     color: var(--forest);
 }
 
+/* On the Submit a deal steps (design: SubmitDeal/SubmitDocs/SubmitUpload) */
+.portal-cta[aria-current="page"] {
+    box-shadow: 0 0 0 3px #FBF8EE;
+}
+
+.portal-cta:focus-visible {
+    outline: 2px solid var(--gold-2);
+    outline-offset: 4px;
+}
+
+.portal-cta svg {
+    flex-shrink: 0;
+}
+
 .portal-nav-label {
     padding: 20px 14px 8px;
     font-size: 12px;
