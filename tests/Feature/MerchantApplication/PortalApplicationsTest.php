@@ -39,7 +39,7 @@ class PortalApplicationsTest extends ApplicationTestCase
         $this->post(route('portal.login.attempt'), ['login' => 'janedoe', 'password' => 'Secret-Pass-1'])
             ->assertRedirect(route('portal.deals.index'));
 
-        $this->get(route('portal.deals.index'))->assertOk()->assertSee('Open my applications')
+        $this->get(route('portal.deals.index'))->assertOk()->assertSee('My deals')
             ->assertSee(route('portal.applications.index'));
     }
 
