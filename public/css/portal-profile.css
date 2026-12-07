@@ -1,0 +1,384 @@
+/*
+ * Affiliate portal Profile (design: AffiliateProfile.dc.html).
+ * Sections, fields and buttons come from portal-submit.css; this file adds what is different.
+ */
+
+.profile-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
+    max-width: 1440px;
+}
+
+.profile-main {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    flex: 1;
+    min-width: 0;
+}
+
+.profile-form,
+.profile-inline {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.profile-label {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.profile-wide {
+    grid-column: 1 / -1;
+    max-width: calc(50% - 11px);
+}
+
+.portal .profile-save {
+    height: 50px;
+    padding: 0 28px;
+    border-radius: 25px;
+}
+
+.portal a.portal-btn {
+    color: var(--cream);
+}
+
+/* Email and password drawers */
+.profile-drawer {
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--tile);
+}
+
+.profile-drawer > summary {
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.profile-drawer[open] > summary {
+    margin-bottom: 14px;
+}
+
+.profile-drawer.is-bare {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.profile-drawer.is-bare > summary {
+    list-style: none;
+    max-width: 480px;
+}
+
+.profile-drawer.is-bare > summary::-webkit-details-marker {
+    display: none;
+}
+
+.profile-drawer.is-bare > summary:focus-visible .portal-btn {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.profile-dots {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    background: #F1EADA;
+    color: var(--ink-2);
+    letter-spacing: 2px;
+}
+
+.profile-inline {
+    flex-direction: row;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.profile-inline .submit-field {
+    flex: 1;
+    min-width: 240px;
+}
+
+.profile-inline .portal-btn {
+    height: 52px;
+    border-radius: 12px;
+}
+
+.profile-note {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+/* Owner count pills */
+.profile-pills {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.profile-pills legend {
+    margin-bottom: 10px;
+    padding: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.profile-pills > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.profile-pills label {
+    position: relative;
+    cursor: pointer;
+}
+
+.profile-pills input {
+    position: absolute;
+    opacity: 0;
+}
+
+.profile-pills label span {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 20px;
+    border: 1px solid #D8CFBA;
+    border-radius: 22px;
+    background: var(--field);
+    font-size: 15px;
+}
+
+.profile-pills input:checked + span {
+    border-color: var(--forest);
+    background: var(--forest);
+    color: var(--cream);
+}
+
+.profile-pills input:focus-visible + span {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+/* Notification switches */
+#notifyForm {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.profile-switch {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #E2D9C4;
+    cursor: pointer;
+}
+
+.profile-switch > span {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.profile-switch strong {
+    font-size: 16px;
+}
+
+.profile-switch > span > span {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.profile-switch input {
+    position: absolute;
+    right: 0;
+    width: 52px;
+    height: 30px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.profile-switch i {
+    position: relative;
+    flex-shrink: 0;
+    width: 52px;
+    height: 30px;
+    border-radius: 15px;
+    background: #C9C2B0;
+    transition: background .15s;
+}
+
+.profile-switch i::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--cream);
+    transition: left .15s;
+}
+
+.profile-switch input:checked + i {
+    background: var(--forest);
+}
+
+.profile-switch input:checked + i::after {
+    left: 26px;
+}
+
+.profile-switch input:focus-visible + i {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+/* Right column */
+.profile-aside {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 400px;
+    flex-shrink: 0;
+}
+
+.profile-kicker {
+    font-size: 12px;
+    letter-spacing: 3px;
+}
+
+.profile-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 26px;
+    border-radius: 22px;
+    background: var(--forest);
+    color: #F4EEE0;
+}
+
+.profile-preview .profile-kicker {
+    color: #BFA15A;
+}
+
+.profile-chip {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 12px;
+    padding: 8px 18px 8px 8px;
+    border: 1px solid #34443A;
+    border-radius: 30px;
+    background: #1C2922;
+    font-size: 15px;
+    color: #D8D6CB;
+}
+
+.profile-chip strong {
+    color: #FBF8EE;
+}
+
+.profile-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background: #BFA15A;
+    color: var(--forest);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-contact {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 15px;
+    color: #D8D6CB;
+    overflow-wrap: anywhere;
+}
+
+.profile-preview p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #B9BFB5;
+}
+
+.profile-links {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px 24px;
+    border: 1px solid #E2D9C4;
+    border-radius: 18px;
+    background: var(--paper);
+}
+
+.profile-links .profile-kicker {
+    color: var(--muted);
+}
+
+.profile-links > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-links > div > span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.profile-links a {
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.profile-links .portal-btn {
+    height: 44px;
+    border-radius: 22px;
+    font-size: 14px;
+}
+
+@media (max-width: 1200px) {
+    .profile-layout {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .profile-aside {
+        position: static;
+        width: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    .profile-wide {
+        max-width: none;
+    }
+}
+
+#notifyStatus:empty {
+    display: none;
+}
