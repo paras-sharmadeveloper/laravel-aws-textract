@@ -78,6 +78,7 @@ html:has(.portal-auth) {
     gap: 10px;
     height: 52px;
     margin: 10px 0 6px;
+    padding: 0 20px;
     border-radius: 26px;
     background: var(--gold-2);
     color: var(--forest);
