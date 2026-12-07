@@ -1158,3 +1158,50 @@ legend.submit-section-head + * {
         display: none;
     }
 }
+
+/* Owner's secure upload link: no sidebar */
+.owner-main {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.owner-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    color: var(--forest);
+}
+
+.owner-brand b {
+    font-family: var(--serif);
+    font-size: 34px;
+    font-weight: 600;
+}
+
+.owner-brand span {
+    font-size: 12px;
+    letter-spacing: 3px;
+}
+
+.owner-done {
+    flex-direction: row;
+    align-items: flex-start;
+    max-width: 760px;
+}
+
+.owner-done p {
+    margin: 6px 0 14px;
+}
+
+.owner-done-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--ink-2);
+}
+
+.owner-foot {
+    font-size: 13px;
+}

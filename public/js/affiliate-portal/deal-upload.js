@@ -10,6 +10,8 @@
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const categories = JSON.parse(root.dataset.categories);
     const maxBytes = parseInt(root.dataset.maxKb, 10) * 1024;
+    const readyNote = root.dataset.readyNote;
+    const removable = root.hasAttribute('data-removable');
     const PARALLEL = 3;
     const queue = [];
     const store = {};
@@ -93,6 +95,12 @@
                 row.querySelector('.file-main').appendChild(bar);
             }
 
+            // Files already saved stay put where the page offers no remove
+            if (entry.status === 'done' && !removable) {
+                list.appendChild(row);
+                return;
+            }
+
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'file-remove';
@@ -120,7 +128,7 @@
 
             ['owner_id', 'bank', 'processing', 'projections'].forEach(function (c) {
                 const section = root.querySelector('[data-category="' + c + '"]');
-                section.hidden = !slots[c];
+                if (section) section.hidden = !slots[c];
                 const count = root.querySelector('[data-count="' + c + '"]');
                 if (slots[c] && count) count.textContent = slots[c].have + ' of ' + slots[c].need;
                 root.querySelectorAll('[data-months="' + c + '"] > span').forEach((chip, i) => chip.classList.toggle('on', !!slots[c] && i < slots[c].have));
@@ -138,7 +146,7 @@
         const total = root.dataset.total || document.getElementById('score').textContent.split('/')[1];
         document.getElementById('submitDocs').disabled = submitting || !complete || busy();
         document.getElementById('submitNote').textContent = busy() ? 'Waiting for your uploads to finish…'
-            : complete ? 'Everything is in. Submit to move the deal to Docs In.'
+            : complete ? readyNote
             : 'Unlocks at ' + total + ' of ' + total + '. Everything uploaded so far is saved on the deal.';
     }
 
