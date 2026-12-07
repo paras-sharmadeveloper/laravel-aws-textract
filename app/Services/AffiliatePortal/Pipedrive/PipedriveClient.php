@@ -60,7 +60,16 @@ class PipedriveClient
      */
     public function fieldKey(string $name): ?string
     {
-        return $this->dealFields()[Str::lower(trim($name))]['key'] ?? null;
+        $name = Str::lower(trim($name));
+        $key = $this->dealFields()[$name]['key'] ?? null;
+
+        // A field added in Pipedrive after the list was cached: read the list again, at most every 5 minutes
+        if (!$key && Cache::add('affiliate-portal:pipedrive:deal-fields-refreshed', true, now()->addMinutes(5))) {
+            Cache::forget('affiliate-portal:pipedrive:deal-fields');
+            $key = $this->dealFields()[$name]['key'] ?? null;
+        }
+
+        return $key;
     }
 
     /** Option id of an enum deal field, e.g. the "Source channel" option for a label. */

@@ -32,7 +32,7 @@ class PipedriveSyncTest extends PortalTestCase
         $this->fields = [
             ['key' => 'affkey', 'name' => 'Affiliate'],
             ['key' => 'fundkey', 'name' => 'Funding'],
-            ['key' => 'commkey', 'name' => 'Commission'],
+            ['key' => 'commkey', 'name' => 'Affiliate Commission'],
             ['key' => 'channel', 'name' => 'Source channel', 'options' => [['id' => 119, 'label' => 'Affiliate - MCA Broker']]],
         ];
     }
@@ -177,7 +177,7 @@ class PipedriveSyncTest extends PortalTestCase
     public function test_won_deals_from_outside_the_portal_match_the_affiliate_by_email_and_missing_commission_stays_empty(): void
     {
         $account = $this->makeAccount();
-        $this->fields = array_values(array_filter($this->fields, fn($f) => $f['name'] !== 'Commission'));
+        $this->fields = array_values(array_filter($this->fields, fn($f) => $f['name'] !== 'Affiliate Commission'));
         $this->fakePipedrive(won: [
             ['id' => 1157, 'status' => 'won', 'title' => 'Casa Lupita', 'won_time' => '2026-11-30 09:00:00', 'fundkey' => 80000,
                 'affkey' => ['name' => 'Jane Doe', 'email' => [['value' => 'JaneDoe@example.com', 'primary' => true]], 'value' => 2185]],
@@ -241,5 +241,17 @@ class PipedriveSyncTest extends PortalTestCase
         }
 
         $this->assertStringContainsString('HTTP 401', $deal->fresh()->pipedrive_error);
+    }
+
+    public function test_a_field_added_in_pipedrive_later_is_found_without_waiting_for_the_cache(): void
+    {
+        $api = app(\App\Services\AffiliatePortal\Pipedrive\PipedriveClient::class);
+        $all = $this->fields;
+        $this->fields = array_values(array_filter($all, fn($f) => $f['name'] !== 'Affiliate Commission'));
+        $this->fakePipedrive();
+        $this->assertSame('fundkey', $api->fieldKey('Funding'));
+
+        $this->fields = $all;
+        $this->assertSame('commkey', $api->fieldKey('affiliate commission'));
     }
 }

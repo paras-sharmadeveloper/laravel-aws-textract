@@ -38,9 +38,8 @@ return [
     'fields' => [
         'affiliate' => env('AFFILIATE_PORTAL_PIPEDRIVE_AFFILIATE_FIELD', 'Affiliate'),
         'funding' => env('AFFILIATE_PORTAL_PIPEDRIVE_FUNDING_FIELD', 'Funding'),
-        // [TODO] Not in Pipedrive yet (2026-12-07): the client is adding a "Commission" deal field.
-        // Until it exists, commissions sync with no amount; nothing is calculated here.
-        'commission' => env('AFFILIATE_PORTAL_PIPEDRIVE_COMMISSION_FIELD', 'Commission'),
+        // Each deal's commission, set by DPS in Pipedrive (monetary). Never calculated here.
+        'commission' => env('AFFILIATE_PORTAL_PIPEDRIVE_COMMISSION_FIELD', 'Affiliate Commission'),
     ],
 
     // HTTP basic auth that the Pipedrive webhook must send. The webhook is refused while unset.
