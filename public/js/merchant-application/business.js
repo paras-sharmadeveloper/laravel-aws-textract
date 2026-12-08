@@ -254,7 +254,7 @@
         }
 
         if (eligibleTypes.indexOf(type) === -1) {
-            setCheck('checkType', 'fail', 'Not an eligible type', 'We only fund the establishment types in the list. Choose the one that fits best.');
+            setCheck('checkType', 'fail', 'Not an eligible type', "We don't fund catering-only businesses, ghost kitchens, food trucks or other types.");
             return false;
         }
 

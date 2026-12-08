@@ -28,10 +28,10 @@ return [
         'Catering only', 'Ghost kitchen', 'Food hall', 'Food truck', 'Other',
     ],
 
-    // Types that pass the "Eligible type" check
+    // Types that pass the "Eligible type" check. Not eligible: Catering only, Ghost kitchen, Food truck (and Other)
     'eligible_types' => [
         'Casual / Sit-down', 'Fine dining', 'Quick service', 'Café / Bakery', 'Bar / Cocktail bar', 'Nightclub',
-        'Catering only', 'Ghost kitchen', 'Food hall', 'Food truck',
+        'Food hall',
     ],
 
     // Version of the Merchant Program Terms the agreement is signed against

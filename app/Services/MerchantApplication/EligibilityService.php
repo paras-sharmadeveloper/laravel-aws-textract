@@ -28,7 +28,7 @@ class EligibilityService
     {
         return in_array($type, config('merchant-application.eligible_types'), true)
             ? ['ok' => true, 'message' => 'Matches the businesses we fund.']
-            : ['ok' => false, 'message' => 'We only fund the establishment types in the list. Choose the one that fits best.'];
+            : ['ok' => false, 'message' => "We don't fund catering-only businesses, ghost kitchens, food trucks or other types."];
     }
 
     /**
