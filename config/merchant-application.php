@@ -61,6 +61,19 @@ return [
         'webhook_secret' => env('GHL_WEBHOOK_SECRET'),
         // Tag put on contacts this form creates
         'contact_tag' => 'merchant-application',
+        // Contact custom fields filled from Step 1 (by GHL field key), so the agreement template's
+        // merge tags ({{contact.establishment_type}} and so on) come out filled in
+        'contact_fields' => [
+            'business_name' => 'contact.business_name',
+            'dba' => 'contact.dba',
+            'street' => 'contact.business_street_address',
+            'city' => 'contact.business_city',
+            'postal_code' => 'contact.business_zip_code',
+            'establishment_type' => 'contact.establishment_type',
+            'locations' => 'contact.locations',
+            'representative' => 'contact.dps_representative',
+            'application_date' => 'contact.application_date',
+        ],
     ],
 
     // Pipedrive (uses the portal's Pipedrive connection and its Merchants pipeline)

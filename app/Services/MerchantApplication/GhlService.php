@@ -5,6 +5,7 @@ namespace App\Services\MerchantApplication;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -96,7 +97,7 @@ class GhlService
             'country' => 'US',
             'source' => 'DPS merchant application',
             'tags' => [config('merchant-application.ghl.contact_tag')],
-            // [TODO] Establishment type, locations and the referring affiliate need GHL custom field ids
+            'customFields' => $this->customFields($contact) ?: null,
         ], fn($v) => $v !== null && $v !== '')), 'contact upsert');
 
         $id = $response->json('contact.id');
@@ -170,6 +171,48 @@ class GhlService
             'status' => $status[0] ?? null,
             'sign_url' => $signer['shareLink'] ?? null,
         ];
+    }
+
+    /** The contact's custom field values, by GHL field id. Fields missing in GHL are left out. */
+    private function customFields(array $contact): array
+    {
+        $ids = $this->customFieldIds();
+        $values = [];
+
+        foreach (config('merchant-application.ghl.contact_fields', []) as $name => $fieldKey) {
+            $value = $contact[$name] ?? null;
+
+            if (isset($ids[$fieldKey]) && $value !== null && $value !== '') {
+                $values[] = ['id' => $ids[$fieldKey], 'field_value' => (string) $value];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Contact custom field ids by field key, cached for an hour. Empty when GHL cannot list them:
+     * the contact is still saved, only without these fields.
+     */
+    private function customFieldIds(): array
+    {
+        $key = 'merchant-application:ghl-custom-fields:' . $this->locationId();
+
+        if (is_array($cached = Cache::get($key))) {
+            return $cached;
+        }
+
+        try {
+            $response = $this->send(fn() => $this->client()->get("/locations/{$this->locationId()}/customFields", ['model' => 'contact']), 'custom fields');
+        } catch (GhlException) {
+            return [];
+        }
+
+        $ids = collect($response->json('customFields') ?? [])->filter(fn($f) => filled($f['fieldKey'] ?? null) && filled($f['id'] ?? null))
+            ->mapWithKeys(fn($f) => [$f['fieldKey'] => $f['id']])->all();
+        Cache::put($key, $ids, now()->addHour());
+
+        return $ids;
     }
 
     private function send(callable $call, string $what): Response
