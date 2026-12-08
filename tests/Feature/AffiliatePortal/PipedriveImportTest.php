@@ -157,6 +157,38 @@ class PipedriveImportTest extends PortalTestCase
         $this->assertSoftDeleted($next);
     }
 
+    public function test_any_change_to_the_deal_in_pipedrive_shows_on_the_card(): void
+    {
+        $this->signIn();
+        $other = $this->makeAccount('otheraff', ['email' => 'mike@example.com']);
+        $this->fake(won: [$this->pdDeal(4, ['status' => 'won', 'won_time' => '2026-11-20 15:00:00'])]);
+        app(DealPuller::class)->importAll();
+        $card = Deal::sole();
+
+        // Renamed, new address, new owner, new commission, credited to another affiliate
+        $this->fake(single: [4 => $this->pdDeal(4, [
+            'status' => 'won', 'won_time' => '2026-11-20 15:00:00', 'title' => 'Ignored when the org has a name',
+            'org_id' => ['name' => 'Taqueria Uno', 'value' => 704, 'address' => '9 Elm St, Bronx, NY'],
+            'person_id' => ['name' => 'Ana Ruiz', 'value' => 900, 'email' => [['value' => 'ana@example.com', 'primary' => true]], 'phone' => [['value' => '718-555-0100', 'primary' => true]]],
+            'affkey' => ['name' => 'Mike', 'value' => 502, 'email' => [['value' => 'mike@example.com', 'primary' => true]]],
+            'commkey' => 2500,
+        ])]);
+        app(DealPuller::class)->pull(4);
+
+        $card->refresh();
+        $this->assertSame(['Taqueria Uno', '9 Elm St, Bronx, NY', 'Ana', 'Ruiz', 'ana@example.com', '7185550100', 900], [
+            $card->business_name, $card->address, $card->owner_first_name, $card->owner_last_name, $card->owner_email, $card->owner_phone, (int) $card->pipedrive_person_id,
+        ]);
+        $this->assertSame($other->affiliate_id, $card->affiliate_id);
+        $commission = Commission::where('pipedrive_deal_id', 4)->sole();
+        $this->assertSame([2500.0, 'Taqueria Uno', $other->affiliate_id], [(float) $commission->amount, $commission->merchant_name, $commission->affiliate_id]);
+
+        // Pipedrive leaving a value empty never wipes the card
+        $this->fake(single: [4 => $this->pdDeal(4, ['status' => 'won', 'org_id' => null, 'person_id' => null, 'affkey' => null, 'title' => 'Taqueria Uno'])]);
+        app(DealPuller::class)->pull(4);
+        $this->assertSame(['9 Elm St, Bronx, NY', 'ana@example.com', $other->affiliate_id], [$card->fresh()->address, $card->fresh()->owner_email, $card->fresh()->affiliate_id]);
+    }
+
     public function test_imported_deals_are_never_pushed_back(): void
     {
         $this->signIn();
