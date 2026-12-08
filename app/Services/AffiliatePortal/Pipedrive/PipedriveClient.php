@@ -118,7 +118,8 @@ class PipedriveClient
     {
         if (!$response->successful()) {
             $error = $response->json('error') ?: 'request failed';
-            throw new RuntimeException("Pipedrive {$path}: HTTP {$response->status()} " . Str::limit((string) $error, 200));
+            $class = $response->status() === 404 ? PipedriveNotFound::class : RuntimeException::class;
+            throw new $class("Pipedrive {$path}: HTTP {$response->status()} " . Str::limit((string) $error, 200));
         }
     }
 }

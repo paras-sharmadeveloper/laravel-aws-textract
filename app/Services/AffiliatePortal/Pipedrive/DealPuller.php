@@ -17,7 +17,15 @@ class DealPuller
     /** Fetch one Pipedrive deal and apply it. Used by the webhook. */
     public function pull(int $pipedriveDealId): void
     {
-        $data = $this->api->get("/deals/{$pipedriveDealId}");
+        try {
+            $data = $this->api->get("/deals/{$pipedriveDealId}");
+        } catch (PipedriveNotFound) {
+            // Deleted for good in Pipedrive: the card leaves the board like a deleted deal
+            $deal = Deal::where('pipedrive_deal_id', $pipedriveDealId)->first();
+            $deal?->delete();
+
+            return;
+        }
 
         if ($data) {
             $this->apply($data);
@@ -58,8 +66,13 @@ class DealPuller
 
         Deal::whereNotNull('pipedrive_deal_id')->where('stage', '!=', 'funded')->whereNotIn('pipedrive_deal_id', $skip ?: [0])->orderBy('id')
             ->each(function (Deal $deal) use (&$count) {
-                $this->pull($deal->pipedrive_deal_id);
-                $count++;
+                // One deal that fails must not stop the others from refreshing
+                try {
+                    $this->pull($deal->pipedrive_deal_id);
+                    $count++;
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             });
 
         return $count;
