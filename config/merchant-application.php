@@ -34,6 +34,9 @@ return [
         'Food hall',
     ],
 
+    // Show the "Merchant Program Application and Agreement" preview on Review & sign (off for now)
+    'agreement_preview' => false,
+
     // Version of the Merchant Program Terms the agreement is signed against
     'agreement_version' => '2026.12',
 
