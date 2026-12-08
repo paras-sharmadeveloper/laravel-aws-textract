@@ -94,6 +94,7 @@ class PipedriveImportTest extends PortalTestCase
         $this->assertSame($deals[4]->id, Commission::where('pipedrive_deal_id', 4)->value('portal_deal_id'));
 
         $this->get(route('portal.deals.index'))->assertOk()->assertSee('Taqueria 1')->assertSee('Taqueria 4')->assertDontSee('Taqueria 3');
+        $this->get(route('portal.deals.index'))->assertSee('Pipedrive sync: name, address, owner, stage, commission')->assertSee('Pipedrive sync: name, address, owner, stage</span>', false);
 
         // Running again adds nothing
         app(DealPuller::class)->importAll();
@@ -187,6 +188,13 @@ class PipedriveImportTest extends PortalTestCase
         $this->fake(single: [4 => $this->pdDeal(4, ['status' => 'won', 'org_id' => null, 'person_id' => null, 'affkey' => null, 'title' => 'Taqueria Uno'])]);
         app(DealPuller::class)->pull(4);
         $this->assertSame(['9 Elm St, Bronx, NY', 'ana@example.com', $other->affiliate_id], [$card->fresh()->address, $card->fresh()->owner_email, $card->fresh()->affiliate_id]);
+    }
+
+    public function test_a_card_not_in_pipedrive_says_so(): void
+    {
+        $this->makeDeal($this->signIn());
+
+        $this->get(route('portal.deals.index'))->assertOk()->assertSee('Not in Pipedrive yet')->assertDontSee('Pipedrive sync:');
     }
 
     public function test_imported_deals_are_never_pushed_back(): void
