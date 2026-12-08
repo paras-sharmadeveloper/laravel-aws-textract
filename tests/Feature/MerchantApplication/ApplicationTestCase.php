@@ -19,6 +19,8 @@ abstract class ApplicationTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Emails stay in memory, never a real SMTP server
+        config(['mail.default' => 'array']);
 
         config([
             'merchant-application.google_places_key' => 'test-places-key',
