@@ -17,8 +17,20 @@ class SignPageTest extends ApplicationTestCase
         return Application::sole();
     }
 
+    public function test_agreement_preview_is_hidden_for_now(): void
+    {
+        $application = $this->started();
+
+        $this->get(route('apply.show', $application))
+            ->assertOk()
+            ->assertSee('href="https://link.example.com/documents/doc-1"', false)
+            ->assertDontSee('Agreement preview')
+            ->assertDontSee('Owner / guarantor information');
+    }
+
     public function test_sign_page_shows_the_filled_agreement_and_the_signing_link(): void
     {
+        config(['merchant-application.agreement_preview' => true]);
         $application = $this->started();
 
         $this->get(route('apply.show', $application))

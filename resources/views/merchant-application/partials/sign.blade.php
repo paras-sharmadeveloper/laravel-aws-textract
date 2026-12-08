@@ -14,6 +14,8 @@
     $later = 'Provided after signing';
     // Only the panel for the current state is visible, also without JavaScript
     $hide = fn(string $when) => in_array($state, explode(' ', $when), true) ? '' : 'hidden';
+    // The agreement preview below is switched off for now (config merchant-application.agreement_preview)
+    $preview = config('merchant-application.agreement_preview');
 @endphp
 
 <div class="shell app-card ma-card" id="signStep" data-state="{{ $state }}"
@@ -29,7 +31,7 @@
                 <h3>Review &amp; sign</h3>
             </div>
         </div>
-        <p class="ma-sub">Your details are filled in. Check them below, then sign the agreement.</p>
+        <p class="ma-sub">{{ $preview ? 'Your details are filled in. Check them below, then sign the agreement.' : 'Your details are filled in. Sign the agreement to continue.' }}</p>
     </div>
 
     {{-- Status: preparing / error / ready / emailed. Updated by sign.js without a reload. --}}
@@ -77,6 +79,7 @@
     </div>
 
     {{-- Preview of what the agreement is filled with --}}
+    @if ($preview)
     <div class="ma-doc" aria-label="Agreement preview">
         <div class="ma-doc-bar">
             <span>Merchant Program Application and Agreement</span>
@@ -126,9 +129,10 @@
                 you sign.</p>
         </div>
     </div>
+    @endif
 
     <div class="ma-actions">
         <a href="{{ route('apply.show', [$application, 'edit' => 1]) }}" class="ma-btn-ghost">← Change details</a>
-        <p>Something wrong above? Change it before you sign and we'll prepare a new agreement.</p>
+        <p>Something wrong? Change it before you sign and we'll prepare a new agreement.</p>
     </div>
 </div>
