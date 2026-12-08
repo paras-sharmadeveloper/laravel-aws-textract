@@ -60,6 +60,7 @@ class PipedriveImportTest extends PortalTestCase
                 ]]),
                 $path === '/v1/deals' => Http::response(['data' => ($q['status'] ?? '') === 'won' ? $won : $open,
                     'additional_data' => ['pagination' => ['more_items_in_collection' => false]]]),
+                (bool) preg_match('#/(persons|organizations)/\d+/deals$#', $path) => Http::response(['data' => array_values(array_filter($single, 'is_array'))]),
                 (bool) preg_match('#/deals/(\d+)$#', $path, $m) => ($single[(int) $m[1]] ?? null) === 404
                     ? Http::response(['success' => false, 'error' => 'Deal not found'], 404)
                     : Http::response(['data' => $single[(int) $m[1]] ?? null]),
@@ -197,6 +198,24 @@ class PipedriveImportTest extends PortalTestCase
             'Deal In (documents missing)', 'Deal In (documents in)', 'App Sent',
             'App Signed, Pitch, Agreements Out, Agreements Signed', 'Onboarding, Deployment', 'Finance', 'Funded, any Won deal',
         ]);
+    }
+
+    public function test_a_renamed_owner_in_pipedrive_shows_on_the_card(): void
+    {
+        $this->signIn();
+        $this->fake(open: [$this->pdDeal(1)]);
+        app(DealPuller::class)->importAll();
+        $this->assertSame('Rosa', Deal::sole()->owner_first_name);
+
+        // Only the person changed in Pipedrive: the webhook sends a person event
+        $renamed = $this->pdDeal(1, ['person_id' => ['name' => 'Rosalind Diaz-Lee', 'value' => 801, 'email' => [['value' => 'rosa@example.com', 'primary' => true]]]]);
+        $this->fake(single: [1 => $renamed]);
+        config(['affiliate-portal-pipedrive.webhook.user' => 'pd', 'affiliate-portal-pipedrive.webhook.password' => 'secret']);
+
+        $this->postJson(route('portal.webhooks.pipedrive'), ['meta' => ['entity' => 'person', 'action' => 'change'], 'data' => ['id' => 801]],
+            ['Authorization' => 'Basic ' . base64_encode('pd:secret')])->assertOk();
+
+        $this->assertSame(['Rosalind', 'Diaz-Lee'], [Deal::sole()->owner_first_name, Deal::sole()->owner_last_name]);
     }
 
     public function test_imported_deals_are_never_pushed_back(): void

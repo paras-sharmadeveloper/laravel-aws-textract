@@ -31,6 +31,11 @@ class PipedriveWebhookController extends Controller
             PullDealFromPipedrive::dispatch($id);
         }
 
+        // A renamed owner or a moved business: refresh the cards on their deals
+        if (in_array($entity, ['person', 'organization'], true) && $id > 0 && config('affiliate-portal-pipedrive.enabled')) {
+            \App\Jobs\AffiliatePortal\PullContactDealsFromPipedrive::dispatch($entity, $id);
+        }
+
         return response()->json(['ok' => true]);
     }
 }
