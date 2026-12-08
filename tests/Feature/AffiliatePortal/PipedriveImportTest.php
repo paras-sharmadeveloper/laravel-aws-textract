@@ -60,7 +60,9 @@ class PipedriveImportTest extends PortalTestCase
                 ]]),
                 $path === '/v1/deals' => Http::response(['data' => ($q['status'] ?? '') === 'won' ? $won : $open,
                     'additional_data' => ['pagination' => ['more_items_in_collection' => false]]]),
-                (bool) preg_match('#/deals/(\d+)$#', $path, $m) => Http::response(['data' => $single[(int) $m[1]] ?? null]),
+                (bool) preg_match('#/deals/(\d+)$#', $path, $m) => ($single[(int) $m[1]] ?? null) === 404
+                    ? Http::response(['success' => false, 'error' => 'Deal not found'], 404)
+                    : Http::response(['data' => $single[(int) $m[1]] ?? null]),
                 default => Http::response(['error' => 'unexpected ' . $path], 500),
             };
         });
@@ -138,6 +140,21 @@ class PipedriveImportTest extends PortalTestCase
         app(DealPuller::class)->pull(55);
 
         $this->assertSoftDeleted($deal);
+    }
+
+    public function test_a_deal_deleted_for_good_in_pipedrive_leaves_the_board_and_the_sync_goes_on(): void
+    {
+        $account = $this->signIn();
+        $gone = $this->makeDeal($account);
+        $gone->forceFill(['pipedrive_deal_id' => 1116])->save();
+        $next = $this->makeDeal($account);
+        $next->forceFill(['pipedrive_deal_id' => 57])->save();
+        $this->fake(single: [1116 => 404, 57 => $this->pdDeal(57, ['status' => 'lost'])]);
+
+        $this->assertSame(2, app(DealPuller::class)->pullOpen());
+
+        $this->assertSoftDeleted($gone);
+        $this->assertSoftDeleted($next);
     }
 
     public function test_imported_deals_are_never_pushed_back(): void
