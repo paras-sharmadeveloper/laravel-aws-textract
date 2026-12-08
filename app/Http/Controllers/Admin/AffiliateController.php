@@ -15,6 +15,8 @@ class AffiliateController extends Controller
     public function index(Request $request)
     {
         $affiliates = Affiliate::withCount('leads')
+            // Merchant applications not submitted yet (no lead) count as leads too
+            ->addSelect(['open_applications_count' => \App\Models\MerchantApplication\Application::selectRaw('count(*)')->whereColumn('affiliate_id', 'affiliates.id')->whereNull('lead_id')])
             ->when(in_array($request->status, ['active', 'disabled']), fn($q) => $q->where('is_active', $request->status === 'active'))
             ->when($request->q, function ($q, $term) {
                 $q->where(fn($q) => $q
