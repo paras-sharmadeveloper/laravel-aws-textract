@@ -84,6 +84,15 @@
                             <span>Sent {{ $deal->created_at->timezone($tz)->format('M j') }}</span>
                             <span class="{{ $deal->isLate() ? 'is-late' : '' }}">{{ $deal->isFunded() ? 'Funded' : $deal->daysInStage() . ' ' . \Illuminate\Support\Str::plural('day', $deal->daysInStage()) . ' here' }}</span>
                         </span>
+                        {{-- Which details on this card come from Pipedrive --}}
+                        @if ($deal->pipedrive_deal_id)
+                            <span class="deal-sync">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"></path><path d="M18 2v4h-4M6 22v-4h4"></path></svg>
+                                <span>Pipedrive sync: name, address, owner, stage{{ $deal->isFunded() ? ', commission' : '' }}</span>
+                            </span>
+                        @else
+                            <span class="deal-sync is-off">Not in Pipedrive yet</span>
+                        @endif
                     </a>
                 @empty
                     <div class="deals-empty">{{ $term !== '' ? 'No matches' : 'No deals here yet' }}</div>
