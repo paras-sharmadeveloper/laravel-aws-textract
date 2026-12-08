@@ -72,7 +72,8 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <a href="{{ route('admin.leads.index', ['affiliate' => $affiliate->id]) }}" class="strong" style="text-decoration: underline">{{ $affiliate->leads_count }}</a>
+                                    <a href="{{ route('admin.leads.index', ['affiliate' => $affiliate->id]) }}" class="strong" style="text-decoration: underline">{{ $affiliate->leads_count + $affiliate->open_applications_count }}</a>
+                                    @if ($affiliate->open_applications_count)<div class="muted small">incl. {{ $affiliate->open_applications_count }} in progress</div>@endif
                                 </td>
                                 <td>
                                     <span class="badge badge-{{ $affiliate->is_active ? 'active' : 'inactive' }}">{{ $affiliate->is_active ? 'Active' : 'Disabled' }}</span>
