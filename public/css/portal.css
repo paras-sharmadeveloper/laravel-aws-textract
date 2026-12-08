@@ -864,6 +864,18 @@ html:has(.portal-auth) {
     flex-shrink: 0;
 }
 
+.deals-col-map {
+    margin: -2px 6px 4px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.deals-col-map span {
+    font-weight: 600;
+    color: #2F6B4A;
+}
+
 .deals-count {
     display: flex;
     align-items: center;
@@ -946,24 +958,6 @@ html:has(.portal-auth) {
     display: block;
     height: 100%;
     background: var(--gold);
-}
-
-.deal-sync {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    font-size: 11.5px;
-    line-height: 1.35;
-    color: #2F6B4A;
-}
-
-.deal-sync svg {
-    flex: none;
-    margin-top: 2px;
-}
-
-.deal-sync.is-off {
-    color: var(--muted);
 }
 
 .deal-foot {
