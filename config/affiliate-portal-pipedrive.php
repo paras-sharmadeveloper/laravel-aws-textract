@@ -34,6 +34,12 @@ return [
         85 => 'funded',        // Funded
     ],
 
+    // Names of the Merchants stages above, shown under each kanban column on My deals
+    'stage_names' => [
+        77 => 'Deal In', 93 => 'App Sent', 92 => 'App Signed', 91 => 'Pitch', 82 => 'Agreements Out',
+        81 => 'Agreements Signed', 78 => 'Onboarding', 84 => 'Deployment', 88 => 'Finance', 85 => 'Funded',
+    ],
+
     // Deal fields, found by name through the API (the keys are cached for an hour)
     'fields' => [
         'affiliate' => env('AFFILIATE_PORTAL_PIPEDRIVE_AFFILIATE_FIELD', 'Affiliate'),

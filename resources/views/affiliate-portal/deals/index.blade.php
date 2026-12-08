@@ -62,6 +62,20 @@
                     <h2 id="col-{{ $column['key'] }}"><span class="dot" style="background: {{ $column['color'] }}"></span>{{ $column['label'] }}</h2>
                     <span class="deals-count">{{ $column['deals']->count() }}</span>
                 </header>
+                @php
+                    // The Pipedrive Merchants stages that land in this column
+                    $names = config('affiliate-portal-pipedrive.stage_names');
+                    $from = collect(config('affiliate-portal-pipedrive.stage_map'))
+                        ->filter(fn($col, $id) => $col === $column['key'] || ($col === null && in_array($column['key'], ['referred', 'docs_in'], true)))
+                        ->keys()->map(fn($id) => $names[$id] ?? "Stage {$id}");
+                    $from = match ($column['key']) {
+                        'referred' => $from->map(fn($n) => "{$n} (documents missing)"),
+                        'docs_in' => $from->map(fn($n) => "{$n} (documents in)"),
+                        'funded' => $from->push('any Won deal'),
+                        default => $from,
+                    };
+                @endphp
+                <p class="deals-col-map"><span>Pipedrive:</span> {{ $from->implode(', ') ?: '—' }}</p>
 
                 @forelse ($column['deals'] as $deal)
                     @php
@@ -84,15 +98,6 @@
                             <span>Sent {{ $deal->created_at->timezone($tz)->format('M j') }}</span>
                             <span class="{{ $deal->isLate() ? 'is-late' : '' }}">{{ $deal->isFunded() ? 'Funded' : $deal->daysInStage() . ' ' . \Illuminate\Support\Str::plural('day', $deal->daysInStage()) . ' here' }}</span>
                         </span>
-                        {{-- Which details on this card come from Pipedrive --}}
-                        @if ($deal->pipedrive_deal_id)
-                            <span class="deal-sync">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"></path><path d="M18 2v4h-4M6 22v-4h4"></path></svg>
-                                <span>Pipedrive sync: name, address, owner, stage{{ $deal->isFunded() ? ', commission' : '' }}</span>
-                            </span>
-                        @else
-                            <span class="deal-sync is-off">Not in Pipedrive yet</span>
-                        @endif
                     </a>
                 @empty
                     <div class="deals-empty">{{ $term !== '' ? 'No matches' : 'No deals here yet' }}</div>
