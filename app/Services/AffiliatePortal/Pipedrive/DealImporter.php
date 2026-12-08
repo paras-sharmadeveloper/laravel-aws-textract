@@ -83,6 +83,36 @@ class DealImporter
         }
     }
 
+    /**
+     * Bring an existing card up to date with the Pipedrive deal: business name, address, owner,
+     * the linked person and organization, and the affiliate when the "Affiliate" field now points
+     * to another portal affiliate. Values Pipedrive leaves empty never wipe what the card has.
+     */
+    public function refresh(Deal $deal, array $data): void
+    {
+        $person = is_array($data['person_id'] ?? null) ? $data['person_id'] : [];
+        $org = is_array($data['org_id'] ?? null) ? $data['org_id'] : [];
+        [$first, $last] = $this->splitName((string) ($person['name'] ?? $data['person_name'] ?? ''));
+
+        $fields = array_filter([
+            'business_name' => Str::limit((string) ($org['name'] ?? $data['org_name'] ?? $data['title'] ?? ''), 250, ''),
+            'address' => (string) ($org['address'] ?? ''),
+            'owner_first_name' => $first,
+            'owner_last_name' => $last,
+            'owner_email' => $this->primary($person['email'] ?? []),
+            'owner_phone' => preg_replace('/\D/', '', $this->primary($person['phone'] ?? [])),
+            'pipedrive_person_id' => $person['value'] ?? null,
+            'pipedrive_org_id' => $org['value'] ?? null,
+            'affiliate_id' => $this->commissions->affiliateIdFor($data),
+        ], fn($value) => filled($value));
+
+        $deal->forceFill($fields);
+
+        if ($deal->isDirty()) {
+            $deal->forceFill(['pipedrive_synced_at' => now()])->save();
+        }
+    }
+
     private function primary($values): string
     {
         $list = collect(is_array($values) ? $values : [])->filter(fn($v) => is_array($v) && filled($v['value'] ?? null));

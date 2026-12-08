@@ -109,6 +109,8 @@ class DealPuller
             $deal->restore();
         }
 
+        $this->importer->refresh($deal, $data);
+
         if (($stage = $this->targetStage($data)) && $stage !== $deal->stage) {
             $this->deals->moveTo($deal, $stage);
         }
