@@ -83,4 +83,18 @@ class AgreementPrefillAndConfirmationTest extends ApplicationTestCase
         (new \App\Jobs\MerchantApplication\SendSignedConfirmation($application->id))->handle(app(\App\Services\MerchantApplication\AgreementCopyPdf::class));
         Mail::assertSent(ApplicationSignedMail::class, 1);
     }
+
+    public function test_a_mail_failure_never_blocks_the_signature(): void
+    {
+        $this->fakeApis();
+        $this->post(route('apply.store'), $this->step1());
+        $application = Application::sole();
+
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1, 'mail.mailers.smtp.timeout' => 1]);
+        $this->fakeApis(ghl: ['documents' => Http::response(['documents' => [$this->ghlDocument(signed: true)]])]);
+        $this->travel(10)->seconds();
+
+        $this->getJson(route('apply.status', $application))->assertOk()->assertJson(['signed' => true, 'step' => 3]);
+        $this->assertNull($application->fresh()->confirmation_sent_at);
+    }
 }

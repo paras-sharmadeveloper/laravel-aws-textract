@@ -157,8 +157,13 @@ class ApplicationService
 
             // Signed: the deal goes to Pipedrive now, with or without documents
             \App\Jobs\MerchantApplication\PushApplicationToPipedrive::dispatchFor($application);
-            // And the applicant gets the confirmation email with the PDF copy
-            \App\Jobs\MerchantApplication\SendSignedConfirmation::dispatch($application->id);
+            // And the applicant gets the confirmation email with the PDF copy. A mail problem never
+            // undoes the signature: it is logged, and the queue retries the email by itself
+            try {
+                \App\Jobs\MerchantApplication\SendSignedConfirmation::dispatch($application->id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return $application;
