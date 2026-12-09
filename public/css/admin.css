@@ -879,3 +879,22 @@ tbody tr.link-row:hover td {
     gap: 10px;
     margin-top: 20px;
 }
+
+/* Desktop sidebar: the menu scrolls between the logo and Log out when it is taller than the screen */
+@media (min-width: 901px) {
+    .nav {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        margin-right: -8px;
+        padding-right: 8px;
+        padding-bottom: 12px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--forest-line) transparent;
+    }
+
+    .side-foot {
+        flex-shrink: 0;
+    }
+}
