@@ -62,6 +62,8 @@
                     <h2 id="col-{{ $column['key'] }}"><span class="dot" style="background: {{ $column['color'] }}"></span>{{ $column['label'] }}</h2>
                     <span class="deals-count">{{ $column['deals']->count() }}</span>
                 </header>
+                {{-- Pipedrive stages per column: hidden from affiliates (config affiliate-portal-pipedrive.show_stage_map) --}}
+                @if (config('affiliate-portal-pipedrive.show_stage_map'))
                 @php
                     // The Pipedrive Merchants stages that land in this column
                     $names = config('affiliate-portal-pipedrive.stage_names');
@@ -76,6 +78,7 @@
                     };
                 @endphp
                 <p class="deals-col-map"><span>Pipedrive:</span> {{ $from->implode(', ') ?: '—' }}</p>
+                @endif
 
                 @forelse ($column['deals'] as $deal)
                     @php

@@ -190,8 +190,16 @@ class PipedriveImportTest extends PortalTestCase
         $this->assertSame(['9 Elm St, Bronx, NY', 'ana@example.com', $other->affiliate_id], [$card->fresh()->address, $card->fresh()->owner_email, $card->fresh()->affiliate_id]);
     }
 
-    public function test_each_column_names_its_pipedrive_stages(): void
+    public function test_the_pipedrive_stages_per_column_are_hidden_from_affiliates(): void
     {
+        $this->signIn();
+
+        $this->get(route('portal.deals.index'))->assertOk()->assertDontSee('deals-col-map')->assertDontSee('Deal In (documents missing)');
+    }
+
+    public function test_each_column_names_its_pipedrive_stages_when_switched_on(): void
+    {
+        config(['affiliate-portal-pipedrive.show_stage_map' => true]);
         $this->signIn();
 
         $this->get(route('portal.deals.index'))->assertOk()->assertSeeInOrder([
@@ -216,6 +224,28 @@ class PipedriveImportTest extends PortalTestCase
             ['Authorization' => 'Basic ' . base64_encode('pd:secret')])->assertOk();
 
         $this->assertSame(['Rosalind', 'Diaz-Lee'], [Deal::sole()->owner_first_name, Deal::sole()->owner_last_name]);
+    }
+
+    public function test_the_check_command_explains_missing_deals_without_changing_anything(): void
+    {
+        $this->signIn();
+        $this->fake(won: [
+            $this->pdDeal(4, ['status' => 'won']),
+            $this->pdDeal(5, ['status' => 'won', 'affkey' => ['name' => 'Desh Singh', 'value' => 9, 'email' => [['value' => 'desh@example.com', 'primary' => true]]]]),
+            $this->pdDeal(6, ['status' => 'won', 'affkey' => ['name' => 'No Mail', 'value' => 10, 'email' => []]]),
+            $this->pdDeal(7, ['status' => 'won', 'affkey' => null]),
+        ]);
+
+        $this->artisan('portal:pipedrive-check', ['--list' => true])
+            ->expectsOutputToContain('Merchants deals checked: 4 (won)')
+            ->expectsOutputToContain('Desh Singh — desh@example.com')
+            ->expectsOutputToContain('Affiliate person has no email in Pipedrive')
+            ->expectsOutputToContain('No Affiliate set on the deal')
+            ->expectsOutputToContain('no card yet')
+            ->assertSuccessful();
+
+        $this->assertSame(0, Deal::count());
+        Http::assertNotSent(fn(Request $r) => $r->method() !== 'GET');
     }
 
     public function test_imported_deals_are_never_pushed_back(): void
