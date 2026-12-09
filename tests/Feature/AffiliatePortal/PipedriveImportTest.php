@@ -241,7 +241,7 @@ class PipedriveImportTest extends PortalTestCase
             ->expectsOutputToContain('Desh Singh — desh@example.com')
             ->expectsOutputToContain('Affiliate person has no email in Pipedrive')
             ->expectsOutputToContain('No Affiliate set on the deal')
-            ->expectsOutputToContain('no card yet')
+            ->expectsOutputToContain('Matched, card not made yet')
             ->assertSuccessful();
 
         $this->assertSame(0, Deal::count());
