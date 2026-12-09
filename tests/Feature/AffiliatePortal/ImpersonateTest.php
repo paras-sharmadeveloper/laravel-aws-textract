@@ -80,4 +80,45 @@ class ImpersonateTest extends PortalTestCase
         $this->actingAs($viewer)->post(route('admin.affiliates.impersonate', $this->makeAccount('jo')->affiliate_id))->assertForbidden();
         $this->assertGuest(AffiliatePortalServiceProvider::GUARD);
     }
+
+    public function test_no_login_yet_asks_first_then_creates_one_with_the_email_and_logs_in(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $affiliate = Affiliate::create(['name' => 'Clifford Walker', 'slug' => 'clifford', 'email' => 'Cliff@Example.com']);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get(route('admin.affiliates.index'))
+            ->assertSee('data-confirm-title="Create a portal login?"', false)
+            ->assertSee('Clifford Walker has no portal login yet. Create one with Cliff@Example.com as the username')
+            ->assertSee('name="create" value="1"', false);
+
+        $this->post(route('admin.affiliates.impersonate', $affiliate), ['create' => '1'])->assertRedirect(route('portal.deals.index'));
+
+        $account = \App\Models\AffiliatePortal\PortalAccount::sole();
+        $this->assertSame('cliff@example.com', $account->username);
+        $this->assertAuthenticatedAs($account, AffiliatePortalServiceProvider::GUARD);
+        $this->get(route('portal.deals.index'))->assertOk()->assertSee('You are viewing the portal as <strong>Clifford Walker</strong>', false);
+
+        // The affiliate gets the same welcome email as from Create affiliate
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\LeadSubmittedMail::class, fn($m) => $m->hasTo('Cliff@Example.com') && $m->subjectLine === 'Your DPS Affiliate Portal is ready');
+
+        // Now it has a login: no popup
+        $this->post(route('portal.impersonate.stop'));
+        $this->get(route('admin.affiliates.index'))->assertDontSee('data-confirm-title="Create a portal login?"', false);
+    }
+
+    public function test_creating_is_refused_without_an_email_or_when_the_email_is_taken(): void
+    {
+        $admin = $this->admin();
+        $noEmail = Affiliate::create(['name' => 'No Email', 'slug' => 'noemail']);
+        $this->actingAs($admin)->post(route('admin.affiliates.impersonate', $noEmail), ['create' => '1'])
+            ->assertSessionHas('error', 'No Email has no email. Add their email first; it becomes their portal username.');
+
+        $this->makeAccount()->update(['username' => 'dup@example.com']);
+        $dup = Affiliate::create(['name' => 'Dup', 'slug' => 'dup', 'email' => 'dup@example.com']);
+        $this->post(route('admin.affiliates.impersonate', $dup), ['create' => '1'])->assertSessionHas('error', 'dup@example.com is already the portal login of another affiliate.');
+
+        $this->assertSame(1, \App\Models\AffiliatePortal\PortalAccount::count());
+        $this->assertGuest(AffiliatePortalServiceProvider::GUARD);
+    }
 }
