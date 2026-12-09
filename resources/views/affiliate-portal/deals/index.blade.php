@@ -28,6 +28,7 @@
             <div class="portal-eyebrow">Welcome back, {{ $account->firstName() }}</div>
             <h1>My deals</h1>
         </div>
+        @include('affiliate-portal.partials.refresh-button')
         @if ($link)
             <div class="portal-link-box">
                 <div>

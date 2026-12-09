@@ -1315,3 +1315,14 @@ body.has-panel {
 .portal a.portal-cta:hover {
     color: var(--forest);
 }
+
+/* "Refresh" on My deals and My applications, next to the page title */
+.portal-refresh {
+    margin: 0 auto 4px 0;
+}
+
+.portal-refresh .portal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
