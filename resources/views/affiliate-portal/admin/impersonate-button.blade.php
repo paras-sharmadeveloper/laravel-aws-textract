@@ -4,7 +4,7 @@
 <form method="POST" action="{{ route('admin.affiliates.impersonate', $affiliate) }}" target="_blank"
     @unless ($hasLogin)
         data-confirm-title="Create a portal login?"
-        data-confirm="{{ $affiliate->name }} has no portal login yet. Create one with {{ $affiliate->email ?: 'their email' }} as the username and open their portal? No email is sent to them; they can set a password with Forgot password."
+        data-confirm="{{ $affiliate->name }} has no portal login yet. Create one with {{ $affiliate->email ?: 'their email' }} as the username and open their portal? They also get the welcome email to set their own password."
         data-confirm-button="Create and log in"
     @endunless>
     @csrf

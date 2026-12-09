@@ -7,6 +7,7 @@ use App\Models\Affiliate;
 use App\Models\AffiliatePortal\PortalAccount;
 use App\Providers\AffiliatePortalServiceProvider;
 use App\Support\AffiliatePortal\Impersonation;
+use App\Support\AffiliatePortal\PortalInvite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -50,7 +51,7 @@ class ImpersonateController extends Controller
 
     /**
      * A portal login for an affiliate who has none: the email is the username and the password is
-     * random (nobody knows it). The affiliate gets in with "Forgot password" or a welcome link.
+     * random (nobody knows it). The affiliate gets the welcome email to choose their own password.
      * Returns the account, or the reason it can't be made.
      */
     private function createLogin(Affiliate $affiliate): PortalAccount|string
@@ -67,6 +68,13 @@ class ImpersonateController extends Controller
 
         $account = PortalAccount::create(['affiliate_id' => $affiliate->id, 'username' => $username, 'password' => Str::random(40)]);
         Log::info('Admin created a portal login to open it', ['admin_id' => auth()->id(), 'affiliate_id' => $affiliate->id]);
+
+        // Same welcome email as Create affiliate; a mail failure never stops the admin opening the portal
+        try {
+            PortalInvite::send($account);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return $account;
     }
