@@ -20,11 +20,11 @@
         @enderror
     </div>
     <div class="field">
-        <label for="email">Contact email <span class="muted">(optional)</span></label>
-        <input id="email" name="email" type="email" class="input" value="{{ old('email', $affiliate?->email) }}"
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" class="input" required value="{{ old('email', $affiliate?->email) }}"
             placeholder="john@example.com">
         <span class="help">Shown on their application and landing pages, used for the "Contact" button, and where
-            new-lead emails are sent.</span>
+            new-lead emails are sent. It is also their Affiliate Portal username.</span>
         @error('email')
             <span class="error-text">{{ $message }}</span>
         @enderror

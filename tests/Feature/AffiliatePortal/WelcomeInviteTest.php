@@ -34,7 +34,7 @@ class WelcomeInviteTest extends PortalTestCase
         ])->assertRedirect(route('admin.affiliates.index'));
 
         $account = PortalAccount::firstOrFail();
-        $this->assertSame('johnsmith', $account->username);
+        $this->assertSame('john@example.com', $account->username);
         Mail::assertSent(LeadSubmittedMail::class, fn($m) => $m->hasTo('john@example.com') && $m->subjectLine === 'Your DPS Affiliate Portal is ready');
 
         $token = $this->inviteLink();
@@ -55,7 +55,7 @@ class WelcomeInviteTest extends PortalTestCase
         $admin = $this->admin();
 
         $this->actingAs($admin)->post(route('admin.affiliates.store'), ['name' => 'No Email', 'slug' => 'noemail', 'portal_invite' => '1'])
-            ->assertSessionHasErrors('portal_invite');
+            ->assertSessionHasErrors('email');
         $this->assertSame(0, Affiliate::count());
 
         $this->actingAs($admin)->post(route('admin.affiliates.store'), ['name' => 'John Smith', 'email' => 'john@example.com', 'portal_invite' => '1']);

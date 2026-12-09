@@ -275,14 +275,14 @@ class AffiliateLeadEmailTest extends TestCase
     public function test_admin_sets_affiliate_source_channel(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->post('/admin/affiliates', ['name' => 'Desh', 'slug' => 'desh', 'source_channel' => 'Affiliate - MCA Broker'])
+        $this->actingAs($admin)->post('/admin/affiliates', ['name' => 'Desh', 'slug' => 'desh', 'email' => 'desh@example.com', 'source_channel' => 'Affiliate - MCA Broker'])
             ->assertSessionHasNoErrors();
         $this->assertSame('Affiliate - MCA Broker', Affiliate::sole()->source_channel);
 
         $this->actingAs($admin)->post('/admin/affiliates', ['name' => 'X', 'slug' => 'x', 'source_channel' => 'Made Up'])
             ->assertSessionHasErrors('source_channel');
 
-        $this->actingAs($admin)->post('/admin/affiliates', ['name' => 'No Pick', 'slug' => 'nopick'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/affiliates', ['name' => 'No Pick', 'slug' => 'nopick', 'email' => 'nopick@example.com'])->assertSessionHasNoErrors();
         $this->assertSame('Affiliate - MCA Broker', Affiliate::where('slug', 'nopick')->value('source_channel'));
         $this->actingAs($admin)->get('/admin/affiliates/' . Affiliate::where('slug', 'nopick')->value('id') . '/edit')
             ->assertSee('<option value="Affiliate - MCA Broker" selected', false);

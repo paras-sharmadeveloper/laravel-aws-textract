@@ -131,7 +131,7 @@ class AffiliateController extends Controller
                 Rule::notIn(Affiliate::RESERVED_SLUGS),
                 Rule::unique('affiliates', 'slug')->ignore($affiliate?->id),
             ],
-            'email' => 'nullable|email|max:255',
+            'email' => 'required|email|max:255',
             'phone' => 'nullable|string|max:30',
             'source_channel' => ['nullable', Rule::in(Affiliate::SOURCE_CHANNELS)],
         ], [
