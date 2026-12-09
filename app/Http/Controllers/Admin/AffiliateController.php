@@ -42,6 +42,11 @@ class AffiliateController extends Controller
         return view('admin.affiliates.index', compact('affiliates'));
     }
 
+    public function create()
+    {
+        return view('admin.affiliates.create');
+    }
+
     public function store(Request $request)
     {
         $data = $this->validated($request);

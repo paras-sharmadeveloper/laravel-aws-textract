@@ -40,6 +40,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::middleware('can:affiliates.manage')->group(function () {
             Route::get('/affiliates', [Admin\AffiliateController::class, 'index'])->name('affiliates.index');
+            Route::get('/affiliates/create', [Admin\AffiliateController::class, 'create'])->name('affiliates.create');
             Route::post('/affiliates', [Admin\AffiliateController::class, 'store'])->name('affiliates.store');
             Route::get('/affiliates/{affiliate}/edit', [Admin\AffiliateController::class, 'edit'])->name('affiliates.edit');
             Route::put('/affiliates/{affiliate}', [Admin\AffiliateController::class, 'update'])->name('affiliates.update');

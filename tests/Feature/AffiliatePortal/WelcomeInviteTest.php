@@ -86,7 +86,7 @@ class WelcomeInviteTest extends PortalTestCase
     public function test_admin_form_shows_the_invite_box_only_for_a_new_login(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->get(route('admin.affiliates.index'))->assertSee('Email a welcome link');
+        $this->actingAs($admin)->get(route('admin.affiliates.create'))->assertSee('Email a welcome link');
 
         $account = $this->makeAccount();
         $this->actingAs($admin)->get(route('admin.affiliates.edit', $account->affiliate_id))->assertDontSee('Email a welcome link');

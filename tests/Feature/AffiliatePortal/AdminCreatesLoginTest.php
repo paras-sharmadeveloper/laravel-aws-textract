@@ -35,7 +35,7 @@ class AdminCreatesLoginTest extends PortalTestCase
             ->assertSessionHasErrors('email');
         $this->assertSame(0, Affiliate::count());
 
-        $this->get(route('admin.affiliates.index'))->assertDontSee('name="portal_username"', false)->assertSee('It is also their Affiliate Portal username.');
+        $this->get(route('admin.affiliates.create'))->assertDontSee('name="portal_username"', false)->assertSee('It is also their Affiliate Portal username.');
     }
 
     public function test_no_password_means_no_login_and_affiliate_still_saves(): void
@@ -77,5 +77,23 @@ class AdminCreatesLoginTest extends PortalTestCase
     {
         $this->actingAs($this->admin())->post(route('admin.affiliates.store'), ['name' => 'Portal', 'slug' => 'portal', 'email' => 'p@example.com'])
             ->assertSessionHasErrors('slug');
+    }
+
+    public function test_the_create_form_is_its_own_page_and_the_sidebar_has_both_links(): void
+    {
+        $this->actingAs($this->admin());
+
+        $this->get(route('admin.affiliates.index'))->assertOk()
+            ->assertDontSee('action="' . route('admin.affiliates.store') . '"', false)
+            ->assertSee('href="' . route('admin.affiliates.create') . '"', false)
+            ->assertSeeInOrder(['Affiliate list', 'Create affiliate']);
+
+        $this->get(route('admin.affiliates.create'))->assertOk()
+            ->assertSee('action="' . route('admin.affiliates.store') . '"', false)
+            ->assertSee('<h1>Create affiliate</h1>', false);
+
+        // A mistake keeps the admin on the create page
+        $this->from(route('admin.affiliates.create'))->post(route('admin.affiliates.store'), ['name' => 'No Email'])
+            ->assertRedirect(route('admin.affiliates.create'))->assertSessionHasErrors('email');
     }
 }
