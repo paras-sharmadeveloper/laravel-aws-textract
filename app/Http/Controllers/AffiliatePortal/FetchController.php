@@ -21,7 +21,7 @@ class FetchController extends PortalController
         if (RateLimiter::tooManyAttempts($key, self::PER_MINUTE)) {
             $seconds = RateLimiter::availableIn($key);
 
-            return back()->with('error', "You can refresh " . self::PER_MINUTE . " times a minute. Try again in {$seconds} " . Str::plural('second', $seconds) . '.');
+            return back()->with('error', "You can sync " . self::PER_MINUTE . " times a minute. Try again in {$seconds} " . Str::plural('second', $seconds) . '.');
         }
         RateLimiter::hit($key, 60);
 
@@ -43,6 +43,6 @@ class FetchController extends PortalController
             $result['signed'] ? $result['signed'] . ' newly signed ' . Str::plural('application', $result['signed']) : null,
         ]);
 
-        return back()->with('success', $parts ? 'Up to date: ' . implode(', ', $parts) . '.' : 'Up to date. Nothing new since your last refresh.');
+        return back()->with('success', $parts ? 'Up to date: ' . implode(', ', $parts) . '.' : 'Up to date. Nothing new since your last sync.');
     }
 }
