@@ -248,6 +248,28 @@ class PipedriveImportTest extends PortalTestCase
         Http::assertNotSent(fn(Request $r) => $r->method() !== 'GET');
     }
 
+    public function test_a_commission_in_pipedrive_is_paid_with_its_rate_and_an_empty_one_is_upcoming(): void
+    {
+        $this->signIn();
+        $this->fake(won: [
+            $this->pdDeal(4, ['status' => 'won', 'won_time' => '2026-11-20 15:00:00', 'fundkey' => 80000, 'commkey' => 2000]),
+            $this->pdDeal(5, ['status' => 'won', 'won_time' => '2026-11-21 15:00:00', 'fundkey' => 60000, 'commkey' => null]),
+        ]);
+        app(DealPuller::class)->importAll();
+
+        $paid = Commission::where('pipedrive_deal_id', 4)->sole();
+        $this->assertSame(['paid', '2.50'], [$paid->status, $paid->rate]);
+        $upcoming = Commission::where('pipedrive_deal_id', 5)->sole();
+        $this->assertSame(['upcoming', null, null], [$upcoming->status, $upcoming->rate, $upcoming->paid_at]);
+
+        $this->get(route('portal.commissions'))->assertOk()->assertSeeInOrder(['Taqueria 4', '$80,000', '2.5%', '$2,000', 'Paid']);
+
+        // The commission is set later: now paid, with its rate
+        $this->fake(single: [5 => $this->pdDeal(5, ['status' => 'won', 'won_time' => '2026-11-21 15:00:00', 'fundkey' => 60000, 'commkey' => 1500])]);
+        app(DealPuller::class)->pull(5);
+        $this->assertSame(['paid', '2.50'], [$upcoming->fresh()->status, $upcoming->fresh()->rate]);
+    }
+
     public function test_imported_deals_are_never_pushed_back(): void
     {
         $this->signIn();

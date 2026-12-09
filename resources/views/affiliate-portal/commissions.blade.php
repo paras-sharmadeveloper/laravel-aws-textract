@@ -12,7 +12,7 @@
 
     $tz = config('merchant-application.timezone');
     $money = fn($n) => '$' . number_format((float) $n, 0);
-    // Pipedrive gives each deal's commission as a value; the rate stays empty unless DPS sets one
+    // Rate = commission ÷ funded amount, worked out when the commission comes from Pipedrive
     $rate = fn($r) => $r === null ? '—' : rtrim(rtrim(number_format((float) $r, 2), '0'), '.') . '%';
     $plural = fn($n, $word) => $n . ' ' . \Illuminate\Support\Str::plural($word, $n);
     $q = (string) request('q', '');
