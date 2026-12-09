@@ -3,6 +3,7 @@
 namespace App\Http\Middleware\AffiliatePortal;
 
 use App\Providers\AffiliatePortalServiceProvider;
+use App\Support\AffiliatePortal\Impersonation;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,14 @@ class Authenticate
     {
         $guard = Auth::guard(AffiliatePortalServiceProvider::GUARD);
         $account = $guard->user();
+
+        // An admin viewing as the affiliate who has since signed out of the admin side: end it
+        if ($account && Impersonation::active() && !Impersonation::adminStillSignedIn()) {
+            $guard->logout();
+            Impersonation::forget();
+
+            return redirect()->route('portal.login');
+        }
 
         if ($account && !$account->canSignIn()) {
             $guard->logout();

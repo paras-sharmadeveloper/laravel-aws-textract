@@ -84,6 +84,7 @@
                                     <div class="actions">
                                         <a href="{{ route('admin.affiliates.edit', $affiliate) }}" class="btn btn-sm">Edit</a>
                                         <a href="{{ route('admin.affiliates.landing', $affiliate) }}" class="btn btn-sm">Edit page</a>
+                                        @include('affiliate-portal.admin.impersonate-button')
                                         <form method="POST" action="{{ route('admin.affiliates.toggle', $affiliate) }}">
                                             @csrf
                                             <button type="submit" class="btn btn-sm">{{ $affiliate->is_active ? 'Disable' : 'Enable' }}</button>

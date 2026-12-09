@@ -1326,3 +1326,18 @@ body.has-panel {
     align-items: center;
     gap: 8px;
 }
+
+/* Admin viewing the portal as an affiliate ("Log in as") */
+.portal-impersonating {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    border: 1px solid #e3c98a;
+    border-radius: 12px;
+    background: #fbf1d9;
+    color: #5c4310;
+    font-size: 14px;
+}
