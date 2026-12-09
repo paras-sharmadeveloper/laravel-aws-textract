@@ -46,11 +46,11 @@ class PipedriveImportTest extends PortalTestCase
     }
 
     /** $open / $won: the /deals lists; $single: answers for /deals/{id}. */
-    private function fake(array $open = [], array $won = [], array $single = []): void
+    private function fake(array $open = [], array $won = [], array $single = [], array $lost = []): void
     {
         // Start clean: an earlier fake would otherwise answer first
         Http::swap(new \Illuminate\Http\Client\Factory);
-        Http::fake(function (Request $r) use ($open, $won, $single) {
+        Http::fake(function (Request $r) use ($open, $won, $single, $lost) {
             $path = parse_url($r->url(), PHP_URL_PATH);
             parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
 
@@ -58,7 +58,7 @@ class PipedriveImportTest extends PortalTestCase
                 str_contains($path, '/dealFields') => Http::response(['data' => [
                     ['key' => 'affkey', 'name' => 'Affiliate'], ['key' => 'fundkey', 'name' => 'Funding'], ['key' => 'commkey', 'name' => 'Affiliate Commission'],
                 ]]),
-                $path === '/v1/deals' => Http::response(['data' => ($q['status'] ?? '') === 'won' ? $won : $open,
+                $path === '/v1/deals' => Http::response(['data' => ['won' => $won, 'lost' => $lost][$q['status'] ?? ''] ?? $open,
                     'additional_data' => ['pagination' => ['more_items_in_collection' => false]]]),
                 (bool) preg_match('#/(persons|organizations)/\d+/deals$#', $path) => Http::response(['data' => array_values(array_filter($single, 'is_array'))]),
                 (bool) preg_match('#/deals/(\d+)$#', $path, $m) => ($single[(int) $m[1]] ?? null) === 404
@@ -114,7 +114,7 @@ class PipedriveImportTest extends PortalTestCase
         $this->assertSame(0, Deal::count());
     }
 
-    public function test_a_lost_deal_leaves_the_board_and_comes_back_when_reopened(): void
+    public function test_a_lost_deal_moves_to_lost_and_comes_back_when_reopened(): void
     {
         $this->signIn();
         $this->fake(open: [$this->pdDeal(1)]);
@@ -123,16 +123,44 @@ class PipedriveImportTest extends PortalTestCase
 
         $this->fake(single: [1 => $this->pdDeal(1, ['status' => 'lost'])]);
         app(DealPuller::class)->pull(1);
-        $this->assertSoftDeleted($deal);
-        $this->get(route('portal.deals.index'))->assertDontSee('Taqueria 1');
+        $this->assertNotSoftDeleted($deal);
+        $this->assertSame('lost', $deal->fresh()->stage);
+        $this->assertDatabaseHas('portal_notifications', ['title' => 'Taqueria 1 moved to Lost']);
+
+        $this->get(route('portal.deals.index'))->assertOk()
+            ->assertSeeInOrder(['<h2 id="col-lost">', 'Taqueria 1'], false)
+            ->assertSeeInOrder(['LOST', '<strong>1</strong>'], false);
+        $this->get(route('portal.deals.index', ['deal' => $deal->id]))->assertOk()
+            ->assertSee('This deal was marked lost.')->assertSee('Marked lost')->assertDontSee('deal-next is-waiting', false);
 
         $this->fake(single: [1 => $this->pdDeal(1, ['stage_id' => 92])]);
         app(DealPuller::class)->pull(1);
-        $this->assertNotSoftDeleted($deal);
         $this->assertSame('app_signed', $deal->fresh()->stage);
     }
 
-    public function test_a_portal_deal_that_is_lost_in_pipedrive_is_hidden_too(): void
+    public function test_lost_merchants_deals_come_in_on_the_lost_column_and_count_in_the_stats(): void
+    {
+        $this->signIn();
+        $this->fake(
+            open: [$this->pdDeal(1)],
+            won: [$this->pdDeal(2, ['status' => 'won', 'won_time' => '2026-11-20 15:00:00'])],
+            lost: [$this->pdDeal(3, ['status' => 'lost', 'lost_time' => '2026-11-25 15:00:00']), $this->pdDeal(4, ['status' => 'lost', 'pipeline_id' => 3])],
+        );
+
+        $this->assertEqualsCanonicalizing([1, 2, 3], app(DealPuller::class)->importAll());
+        $lost = Deal::where('pipedrive_deal_id', 3)->sole();
+        $this->assertSame(['lost', '2026-11-25'], [$lost->stage, $lost->stage_changed_at->toDateString()]);
+
+        // All 3 · in progress 1 · won 1 · lost 1
+        $this->get(route('portal.deals.index'))->assertOk()->assertSeeInOrder([
+            'ALL DEALS', '<strong>3</strong>', 'IN PROGRESS', '<strong>1</strong>', 'WON · FUNDED', '<strong>1</strong>', 'LOST', '<strong>1</strong>',
+        ], false);
+
+        // Lost and funded cards are not read again on every scheduled sync
+        $this->assertSame(0, app(DealPuller::class)->pullOpen([1]));
+    }
+
+    public function test_a_portal_deal_that_is_lost_in_pipedrive_moves_to_lost_too(): void
     {
         $deal = $this->makeDeal($this->signIn());
         $deal->forceFill(['pipedrive_deal_id' => 55])->save();
@@ -140,7 +168,21 @@ class PipedriveImportTest extends PortalTestCase
 
         app(DealPuller::class)->pull(55);
 
-        $this->assertSoftDeleted($deal);
+        $this->assertSame('lost', $deal->fresh()->stage);
+        $this->assertNotSoftDeleted($deal);
+    }
+
+    public function test_a_card_hidden_by_an_earlier_lost_comes_back_on_lost(): void
+    {
+        $deal = $this->makeDeal($this->signIn());
+        $deal->forceFill(['pipedrive_deal_id' => 56])->save();
+        $deal->delete();
+        $this->fake(single: [56 => $this->pdDeal(56, ['status' => 'lost'])]);
+
+        app(DealPuller::class)->pull(56);
+
+        $this->assertNotSoftDeleted($deal);
+        $this->assertSame('lost', $deal->fresh()->stage);
     }
 
     public function test_a_deal_deleted_for_good_in_pipedrive_leaves_the_board_and_the_sync_goes_on(): void
@@ -155,7 +197,7 @@ class PipedriveImportTest extends PortalTestCase
         $this->assertSame(2, app(DealPuller::class)->pullOpen());
 
         $this->assertSoftDeleted($gone);
-        $this->assertSoftDeleted($next);
+        $this->assertSame('lost', $next->fresh()->stage, 'A lost deal moves to Lost; only the deleted one leaves');
     }
 
     public function test_any_change_to_the_deal_in_pipedrive_shows_on_the_card(): void

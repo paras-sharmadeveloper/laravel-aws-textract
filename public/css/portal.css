@@ -290,7 +290,7 @@ html:has(.portal-auth) {
 
 .portal-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px;
 }
 
@@ -824,7 +824,7 @@ html:has(.portal-auth) {
 
 .deals-board {
     display: grid;
-    grid-template-columns: repeat(7, minmax(210px, 1fr));
+    grid-template-columns: repeat(8, minmax(210px, 1fr));
     gap: 12px;
     margin: 0 -44px 0 0;
     padding: 0 44px 12px 0;
@@ -1340,4 +1340,16 @@ body.has-panel {
     background: #fbf1d9;
     color: #5c4310;
     font-size: 14px;
+}
+
+/* Lost: the stat and the note under a lost deal's timeline */
+.portal-stat.is-lost strong {
+    color: #B4533A;
+}
+
+.deal-lost-note {
+    margin: 10px 0 0;
+    color: #B4533A;
+    font-size: 13px;
+    font-weight: 600;
 }

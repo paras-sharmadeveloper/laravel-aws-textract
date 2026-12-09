@@ -158,7 +158,7 @@ class PipedriveSyncTest extends PortalTestCase
         $this->assertSame('funding_queue', $deal->fresh()->stage);
 
         $puller->apply(['id' => 900, 'status' => 'lost', 'pipeline_id' => 9, 'stage_id' => 88]);
-        $this->assertSame('funding_queue', $deal->fresh()->stage);
+        $this->assertSame('lost', $deal->fresh()->stage);
 
         $puller->apply(['id' => 900, 'status' => 'won', 'pipeline_id' => 9, 'stage_id' => 85, 'won_time' => '2026-12-05 10:00:00',
             'title' => 'Harbor Street Grill', 'org_id' => ['name' => 'Harbor Street Grill LLC'], 'fundkey' => 50000, 'commkey' => 1250.5]);

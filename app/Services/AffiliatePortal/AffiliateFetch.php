@@ -16,8 +16,8 @@ use App\Services\MerchantApplication\ApplicationService;
  * data is brought up to date, right away.
  *  - applications waiting for a signature: asked of GHL again
  *  - leads from their link: put on the board
- *  - Pipedrive Merchants deals credited to them (open and won): new ones added, the rest refreshed,
- *    lost or deleted ones taken off
+ *  - Pipedrive Merchants deals credited to them (open, won and lost): new ones added, the rest
+ *    refreshed, lost ones moved to Lost, deleted ones taken off
  */
 class AffiliateFetch
 {
@@ -56,7 +56,7 @@ class AffiliateFetch
 
         // 3. Pipedrive deals credited to this affiliate
         $seen = [];
-        foreach (['open', 'won'] as $status) {
+        foreach (DealImporter::STATUSES as $status) {
             $start = 0;
             do {
                 [$rows, $pagination] = $this->api->page('/deals', ['status' => $status, 'start' => $start, 'limit' => 500]);
@@ -80,8 +80,8 @@ class AffiliateFetch
             } while (!empty($pagination['more_items_in_collection']));
         }
 
-        // Their cards not open or won any more (lost, deleted, another pipeline): read one by one
-        Deal::where('affiliate_id', $affiliate->id)->whereNotNull('pipedrive_deal_id')->where('stage', '!=', 'funded')
+        // Their cards Pipedrive no longer lists as open, won or lost (deleted, another pipeline): read one by one
+        Deal::where('affiliate_id', $affiliate->id)->whereNotNull('pipedrive_deal_id')->whereNotIn('stage', ['funded', 'lost'])
             ->whereNotIn('pipedrive_deal_id', $seen ?: [0])->pluck('pipedrive_deal_id')
             ->each(function ($id) use (&$result) {
                 $this->puller->pull((int) $id);

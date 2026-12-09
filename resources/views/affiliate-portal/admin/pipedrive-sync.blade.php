@@ -22,7 +22,7 @@
         'Affiliate person has no email in Pipedrive' => "Add the affiliate's email to that person in Pipedrive.",
         'No portal affiliate with that email' => "Give the portal affiliate the same email as the Pipedrive person, or create the affiliate.",
         'Matched, card not made yet' => 'Click Fetch all leads.',
-        'Card hidden (lost or deleted earlier)' => 'Reopen the deal in Pipedrive if it should show.',
+        'Card hidden (deleted earlier)' => 'Restore the deal in Pipedrive if it should show.',
     ];
 @endphp
 

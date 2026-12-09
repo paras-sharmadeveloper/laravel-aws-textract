@@ -52,7 +52,7 @@ class Coverage
                 $emails->isEmpty() => ['Affiliate person has no email in Pipedrive', ''],
                 !$affiliate => ['No portal affiliate with that email', $emails->implode(' / ')],
                 !$card => ['Matched, card not made yet', $affiliate->name],
-                $card->trashed() => ['Card hidden (lost or deleted earlier)', $affiliate->name],
+                $card->trashed() => ['Card hidden (deleted earlier)', $affiliate->name],
                 default => [self::OK, $affiliate->name],
             };
 

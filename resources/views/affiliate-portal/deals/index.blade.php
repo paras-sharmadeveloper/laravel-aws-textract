@@ -16,7 +16,8 @@
     $stats = [
         ['ALL DEALS', $stats['total'], ''],
         ['IN PROGRESS', $stats['active'], ''],
-        ['FUNDED', $stats['funded'], 'is-gold'],
+        ['WON · FUNDED', $stats['funded'], 'is-gold'],
+        ['LOST', $stats['lost'], 'is-lost'],
         ['WAITING ON YOU', $stats['waiting'], 'is-warm'],
     ];
     $docRows = ['owner_id' => 'Owner ID', 'bank' => 'Bank statements (3 months)', 'processing' => 'Processing statements (3 months)', 'projections' => '1st Year Projections'];
@@ -75,6 +76,7 @@
                         'referred' => $from->map(fn($n) => "{$n} (documents missing)"),
                         'docs_in' => $from->map(fn($n) => "{$n} (documents in)"),
                         'funded' => $from->push('any Won deal'),
+                        'lost' => collect(['any Lost deal']),
                         default => $from,
                     };
                 @endphp
@@ -100,7 +102,7 @@
                         @endif
                         <span class="deal-foot">
                             <span>Sent {{ $deal->created_at->timezone($tz)->format('M j') }}</span>
-                            <span class="{{ $deal->isLate() ? 'is-late' : '' }}">{{ $deal->isFunded() ? 'Funded' : $deal->daysInStage() . ' ' . \Illuminate\Support\Str::plural('day', $deal->daysInStage()) . ' here' }}</span>
+                            <span class="{{ $deal->isLate() ? 'is-late' : '' }}">{{ $deal->isFunded() ? 'Funded' : ($deal->isLost() ? 'Lost ' . ($deal->stage_changed_at ?? $deal->updated_at)->timezone($tz)->format('M j') : $deal->daysInStage() . ' ' . \Illuminate\Support\Str::plural('day', $deal->daysInStage()) . ' here') }}</span>
                         </span>
                     </a>
                 @empty
@@ -120,7 +122,11 @@
             $waiting = $selected->isWaitingOnAffiliate();
             $progress = $selected->documentProgress();
             $reached = $selected->events->groupBy('stage')->map(fn($events) => $events->last()->occurred_at);
-            $current = $selected->stageIndex();
+            // The timeline shows the path to Funded; a lost deal stops where it was before it was lost
+            $timeline = array_keys(array_diff_key(Deal::STAGES, ['lost' => true]));
+            $current = $selected->isLost()
+                ? (int) max(0, ...$selected->events->pluck('stage')->map(fn($s) => array_search($s, $timeline, true))->filter(fn($i) => $i !== false)->push(0)->all())
+                : $selected->stageIndex();
         @endphp
         <a href="{{ $boardUrl() }}" class="deal-scrim" tabindex="-1" aria-hidden="true"></a>
         <aside class="deal-panel" id="dealPanel" role="dialog" aria-modal="true" aria-labelledby="dealTitle" tabindex="-1" data-close-url="{{ $boardUrl() }}">
@@ -177,8 +183,8 @@
             <div>
                 <div class="deal-label">TIMELINE</div>
                 <ol class="deal-timeline">
-                    @foreach (array_keys(Deal::STAGES) as $i => $stage)
-                        @php $state = $i < $current ? 'is-done' : ($i === $current ? 'is-now' : ''); @endphp
+                    @foreach ($timeline as $i => $stage)
+                        @php $state = $i < $current || ($i === $current && $selected->isLost()) ? 'is-done' : ($i === $current ? 'is-now' : ''); @endphp
                         <li class="{{ $state }}" @if ($i === $current) aria-current="step" @endif>
                             <span class="deal-timeline-dot" aria-hidden="true"></span>
                             <span class="deal-timeline-label">{{ Deal::STAGES[$stage]['label'] }}</span>
@@ -186,6 +192,9 @@
                         </li>
                     @endforeach
                 </ol>
+                @if ($selected->isLost())
+                    <p class="deal-lost-note">Marked lost {{ ($selected->stage_changed_at ?? $selected->updated_at)->timezone($tz)->format('M j, Y') }}</p>
+                @endif
             </div>
 
             <div class="deal-contact">
