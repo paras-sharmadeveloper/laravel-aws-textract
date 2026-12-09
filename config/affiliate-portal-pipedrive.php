@@ -34,7 +34,10 @@ return [
         85 => 'funded',        // Funded
     ],
 
-    // Names of the Merchants stages above, shown under each kanban column on My deals
+    // Show each kanban column's Pipedrive stages on My deals (hidden from affiliates)
+    'show_stage_map' => false,
+
+    // Names of the Merchants stages above, shown under each kanban column when switched on
     'stage_names' => [
         77 => 'Deal In', 93 => 'App Sent', 92 => 'App Signed', 91 => 'Pitch', 82 => 'Agreements Out',
         81 => 'Agreements Signed', 78 => 'Onboarding', 84 => 'Deployment', 88 => 'Finance', 85 => 'Funded',

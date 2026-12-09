@@ -87,6 +87,12 @@ Route::prefix('admin/resources')->name('admin.resources.')->middleware(['auth', 
     Route::get('/{resource}/file', [AffiliatePortal\Admin\ResourceController::class, 'file'])->whereNumber('resource')->name('file');
 });
 
+// Admin → Pipedrive sync: "Fetch all leads" and the deals still missing from boards
+Route::prefix('admin/pipedrive-sync')->name('admin.pipedrive-sync.')->middleware(['auth', 'can:affiliates.manage'])->group(function () {
+    Route::get('/', [AffiliatePortal\Admin\PipedriveSyncController::class, 'index'])->name('index');
+    Route::post('/fetch', [AffiliatePortal\Admin\PipedriveSyncController::class, 'fetch'])->name('fetch');
+});
+
 // Pipedrive deal webhook: server to server, basic auth, no CSRF token
 Route::post('webhooks/pipedrive/deals', AffiliatePortal\PipedriveWebhookController::class)
     ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
