@@ -54,14 +54,24 @@
                 @endcan
                 @include('merchant-application.admin.nav')
                 @can('affiliates.manage')
-                    <a href="{{ route('admin.affiliates.index') }}" title="Affiliates"
-                        class="{{ request()->routeIs('admin.affiliates.*') ? 'active' : '' }}">
+                    <div class="nav-label">Affiliates</div>
+                    <a href="{{ route('admin.affiliates.index') }}" title="Affiliate list"
+                        class="{{ request()->routeIs('admin.affiliates.*') && !request()->routeIs('admin.affiliates.create') ? 'active' : '' }}">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="9" cy="8" r="3.5"></circle>
                             <path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path>
                             <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.6 3.5 5.2"></path>
-                        </svg><span class="label">Affiliates</span>
+                        </svg><span class="label">Affiliate list</span>
+                    </a>
+                    <a href="{{ route('admin.affiliates.create') }}" title="Create affiliate"
+                        class="{{ request()->routeIs('admin.affiliates.create') ? 'active' : '' }}">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="9" cy="8" r="3.5"></circle>
+                            <path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path>
+                            <path d="M19 8v6M16 11h6"></path>
+                        </svg><span class="label">Create affiliate</span>
                     </a>
                 @endcan
                 @include('affiliate-portal.admin.nav')

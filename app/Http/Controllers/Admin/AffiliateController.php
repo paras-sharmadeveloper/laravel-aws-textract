@@ -42,6 +42,11 @@ class AffiliateController extends Controller
         return view('admin.affiliates.index', compact('affiliates'));
     }
 
+    public function create()
+    {
+        return view('admin.affiliates.create');
+    }
+
     public function store(Request $request)
     {
         $data = $this->validated($request);
@@ -131,7 +136,7 @@ class AffiliateController extends Controller
                 Rule::notIn(Affiliate::RESERVED_SLUGS),
                 Rule::unique('affiliates', 'slug')->ignore($affiliate?->id),
             ],
-            'email' => 'nullable|email|max:255',
+            'email' => 'required|email|max:255',
             'phone' => 'nullable|string|max:30',
             'source_channel' => ['nullable', Rule::in(Affiliate::SOURCE_CHANNELS)],
         ], [

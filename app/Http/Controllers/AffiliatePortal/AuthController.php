@@ -39,6 +39,7 @@ class AuthController extends Controller
         }
 
         Auth::guard(AffiliatePortalServiceProvider::GUARD)->login($account, $request->boolean('remember'));
+        \App\Support\AffiliatePortal\Impersonation::forget();
         $request->session()->regenerate();
         $account->forceFill(['last_login_at' => now()])->save();
 
@@ -47,10 +48,12 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $impersonating = \App\Support\AffiliatePortal\Impersonation::active();
         Auth::guard(AffiliatePortalServiceProvider::GUARD)->logout();
+        \App\Support\AffiliatePortal\Impersonation::forget();
         $request->session()->regenerateToken();
 
-        return redirect()->route('portal.login');
+        return $impersonating ? redirect()->route('admin.affiliates.index') : redirect()->route('portal.login');
     }
 
     public function showForgot()

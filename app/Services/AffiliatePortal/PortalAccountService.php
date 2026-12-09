@@ -5,7 +5,6 @@ namespace App\Services\AffiliatePortal;
 use App\Models\Affiliate;
 use App\Models\AffiliatePortal\PortalAccount;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -21,30 +20,21 @@ class PortalAccountService
         $account = $affiliate ? PortalAccount::where('affiliate_id', $affiliate->id)->first() : null;
         \App\Support\AffiliatePortal\PortalInvite::prepare($request, $account);
 
-        $username = PortalAccount::normalizeUsername($request->input('portal_username'));
-
-        // New login with only a password: the username defaults to the affiliate's link
-        if ($username === '' && !$account && filled($request->input('portal_password'))) {
-            $username = PortalAccount::normalizeUsername($request->input('slug', $affiliate?->slug));
-        }
-
-        $request->merge(['portal_username' => $username]);
+        // The portal username is the affiliate's email (the form has no username field)
+        $username = PortalAccount::normalizeUsername($request->input('email'));
 
         $data = $request->validate([
-            'portal_username' => [
-                'nullable', 'string', 'min:3', 'max:60', 'regex:/^[a-z0-9._@-]+$/',
-                Rule::unique('portal_accounts', 'username')->ignore($account?->id),
-            ],
             'portal_password' => 'nullable|string|min:8|max:100',
-        ], [
-            'portal_username.regex' => 'The username may only contain lowercase letters, numbers, dots, dashes, underscores and @.',
-            'portal_username.unique' => 'That username is already taken.',
         ]);
 
-        // A new login needs a password; leaving both blank means "no portal login"
-        if (!$account && filled($data['portal_username']) && blank($data['portal_password'] ?? null)) {
-            throw ValidationException::withMessages(['portal_password' => 'Set a password to create the portal login.']);
+        // The email is the login: another affiliate's portal login must not use it
+        if ($username !== '' && ($account || filled($data['portal_password'] ?? null))
+            && PortalAccount::where('username', $username)->when($account, fn($q) => $q->whereKeyNot($account->id))->exists()) {
+            throw ValidationException::withMessages(['email' => 'That email is already the portal login of another affiliate.']);
         }
+
+        // No password and no welcome link: no portal login (yet)
+        $data['portal_username'] = $username;
 
         return $data;
     }
@@ -57,6 +47,7 @@ class PortalAccountService
         $account = PortalAccount::where('affiliate_id', $affiliate->id)->first();
         $password = $data['portal_password'] ?? null;
         $username = ($data['portal_username'] ?? null) ?: $account?->username;
+        // The username follows the email: an existing login takes the new email
 
         if (!$account && (blank($password) || blank($username))) {
             return false;

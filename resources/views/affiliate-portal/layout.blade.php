@@ -91,6 +91,15 @@
         </aside>
 
         <main class="portal-main" id="main">
+            @if ($impersonator = \App\Support\AffiliatePortal\Impersonation::admin())
+                <div class="portal-impersonating" role="status">
+                    <span>You are viewing the portal as <strong>{{ auth('affiliate')->user()?->affiliate?->name }}</strong>. Anything you do here is done as them.</span>
+                    <form method="POST" action="{{ route('portal.impersonate.stop') }}">
+                        @csrf
+                        <button type="submit" class="portal-btn">Back to admin</button>
+                    </form>
+                </div>
+            @endif
             @if (session('success'))
                 <div class="alert alert-success" role="status">{{ session('success') }}</div>
             @endif

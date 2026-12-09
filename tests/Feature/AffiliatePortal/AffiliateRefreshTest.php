@@ -78,7 +78,7 @@ class AffiliateRefreshTest extends PortalTestCase
         }
         $this->from(route('portal.applications.index'))->post(route('portal.fetch'))
             ->assertRedirect(route('portal.applications.index'))
-            ->assertSessionHas('error', fn($m) => str_starts_with($m, 'You can refresh 5 times a minute.'));
+            ->assertSessionHas('error', fn($m) => str_starts_with($m, 'You can sync 5 times a minute.'));
 
         $this->travel(61)->seconds();
         $this->post(route('portal.fetch'))->assertSessionHas('success');
@@ -88,7 +88,7 @@ class AffiliateRefreshTest extends PortalTestCase
     {
         $this->signIn();
 
-        $this->get(route('portal.deals.index'))->assertSee(route('portal.fetch'), false)->assertSee('Refresh');
-        $this->get(route('portal.applications.index'))->assertSee(route('portal.fetch'), false)->assertSee('Refresh');
+        $this->get(route('portal.deals.index'))->assertSee(route('portal.fetch'), false)->assertSee('Sync deals');
+        $this->get(route('portal.applications.index'))->assertSee(route('portal.fetch'), false)->assertSee('Sync deals');
     }
 }

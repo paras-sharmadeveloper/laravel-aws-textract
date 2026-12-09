@@ -8,14 +8,7 @@
             <div class="eyebrow">REFERRAL LINKS</div>
             <h1>Affiliates</h1>
         </div>
-    </div>
-
-    <div class="card">
-        <h2>New affiliate</h2>
-        <form method="POST" action="{{ route('admin.affiliates.store') }}">
-            @csrf
-            @include('admin.affiliates._form', ['affiliate' => null])
-        </form>
+        <a href="{{ route('admin.affiliates.create') }}" class="btn btn-primary">Create affiliate</a>
     </div>
 
     <div class="card" id="all-affiliates">
@@ -39,7 +32,7 @@
         </form>
 
         @if ($affiliates->isEmpty())
-            <div class="empty">{{ $filtered ? 'No affiliates match these filters.' : 'No affiliates yet. Create one above to generate their link.' }}</div>
+            <div class="empty">{{ $filtered ? 'No affiliates match these filters.' : 'No affiliates yet. Click Create affiliate to generate their link.' }}</div>
         @else
             <div class="table-wrap">
                 <table>
@@ -84,6 +77,7 @@
                                     <div class="actions">
                                         <a href="{{ route('admin.affiliates.edit', $affiliate) }}" class="btn btn-sm">Edit</a>
                                         <a href="{{ route('admin.affiliates.landing', $affiliate) }}" class="btn btn-sm">Edit page</a>
+                                        @include('affiliate-portal.admin.impersonate-button')
                                         <form method="POST" action="{{ route('admin.affiliates.toggle', $affiliate) }}">
                                             @csrf
                                             <button type="submit" class="btn btn-sm">{{ $affiliate->is_active ? 'Disable' : 'Enable' }}</button>

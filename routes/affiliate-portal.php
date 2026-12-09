@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Route;
 | Loaded from routes/web.php before the catch-all affiliate links.
 */
 
+// Admin → Affiliates → "Log in as": open an affiliate's portal as them; "Back to admin" ends it
+Route::post('admin/affiliates/{affiliate}/impersonate', [AffiliatePortal\Admin\ImpersonateController::class, 'start'])
+    ->middleware(['auth', 'can:affiliates.manage'])->name('admin.affiliates.impersonate');
+Route::post('portal/impersonate/stop', [AffiliatePortal\Admin\ImpersonateController::class, 'stop'])->name('portal.impersonate.stop');
+
 Route::prefix('portal')->name('portal.')->group(function () {
     Route::middleware(RedirectIfAuthenticated::class)->group(function () {
         Route::get('/login', [AffiliatePortal\AuthController::class, 'showLogin'])->name('login');

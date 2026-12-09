@@ -142,7 +142,7 @@ class AffiliateLeadAdminTest extends TestCase
     public function test_admin_creates_affiliate_with_generated_slug(): void
     {
         $this->actingAs($this->admin())
-            ->post('/admin/affiliates', ['name' => 'Jhon Rocha', 'slug' => '', 'is_active' => 1])
+            ->post('/admin/affiliates', ['name' => 'Jhon Rocha', 'slug' => '', 'email' => 'jhon@example.com', 'is_active' => 1])
             ->assertRedirect('/admin/affiliates');
 
         $this->assertDatabaseHas('affiliates', ['slug' => 'jhonrocha', 'is_active' => true]);
