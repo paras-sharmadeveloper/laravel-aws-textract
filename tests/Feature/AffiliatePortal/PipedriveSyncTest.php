@@ -169,7 +169,10 @@ class PipedriveSyncTest extends PortalTestCase
         $this->assertSame('Harbor Street Grill LLC', $commission->merchant_name);
         $this->assertSame('50000.00', $commission->funded_amount);
         $this->assertSame('1250.50', $commission->amount);
-        $this->assertNull($commission->rate);
+        // Rate = 1,250.50 ÷ 50,000; a commission set in Pipedrive counts as paid
+        $this->assertSame('2.50', $commission->rate);
+        $this->assertSame('paid', $commission->status);
+        $this->assertNotNull($commission->paid_at);
         $this->assertSame('2026-12-05', $commission->funded_at->toDateString());
         $this->assertSame(1, PortalNotification::where('title', 'like', 'Commission added%')->count());
     }

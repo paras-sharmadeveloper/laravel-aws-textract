@@ -28,6 +28,8 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::post('/logout', [AffiliatePortal\AuthController::class, 'logout'])->name('logout');
 
         Route::get('/', [AffiliatePortal\DealController::class, 'index'])->name('deals.index');
+        // "Refresh": the affiliate's own deals, leads and applications, 5 times a minute
+        Route::post('/refresh', AffiliatePortal\FetchController::class)->name('fetch');
         Route::get('/deals/new', [AffiliatePortal\DealController::class, 'create'])->name('deals.create');
         Route::post('/deals', [AffiliatePortal\DealController::class, 'store'])->middleware('throttle:portal-actions')->name('deals.store');
         Route::get('/deals/{deal}/documents', [AffiliatePortal\DealController::class, 'documents'])->whereNumber('deal')->name('deals.documents');

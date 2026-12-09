@@ -77,7 +77,11 @@ class CommissionSync
             'funded_at' => Carbon::parse($data['won_time'] ?? $data['close_time'] ?? now())->toDateString(),
             'funded_amount' => $funding ?? 0,
             'amount' => $amount,
-            'status' => $commission->status ?: 'upcoming',
+            // Commission ÷ funded amount, shown in the Rate column
+            'rate' => $this->rate($amount, $funding),
+            // A commission set on the deal in Pipedrive counts as paid (as the client decided)
+            'status' => $amount !== null ? 'paid' : 'upcoming',
+            'paid_at' => $amount !== null ? ($commission->paid_at ?? now()->toDateString()) : null,
         ])->save();
 
         if ($isNew || ($amount !== null && $commission->wasChanged('amount'))) {
@@ -91,6 +95,19 @@ class CommissionSync
         }
 
         return true;
+    }
+
+    /** Commission as a percentage of the funded amount, e.g. 1,500 of 50,000 → 3.00. Null when either is missing. */
+    private function rate(?float $amount, ?float $funding): ?float
+    {
+        if ($amount === null || !$funding || $funding <= 0) {
+            return null;
+        }
+
+        $rate = round($amount / $funding * 100, 2);
+
+        // The column holds up to 999.99
+        return $rate <= 999.99 ? $rate : null;
     }
 
     /** The portal affiliate whose email matches the deal's "Affiliate" person. */

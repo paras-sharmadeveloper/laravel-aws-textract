@@ -21,6 +21,7 @@
             <h1>My applications</h1>
             <p class="portal-sub">Merchants who applied through your link. Once they sign, you can upload their documents for them.</p>
         </div>
+        @include('affiliate-portal.partials.refresh-button')
         @if ($affiliate?->slug)
             <div class="portal-link-box">
                 <div>
