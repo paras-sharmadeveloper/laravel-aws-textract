@@ -42,8 +42,9 @@ class DealController extends PortalController
             ]),
             'stats' => [
                 'total' => $all->count(),
-                'active' => $all->reject->isFunded()->count(),
+                'active' => $all->reject->isClosed()->count(),
                 'funded' => $all->filter->isFunded()->count(),
+                'lost' => $all->filter->isLost()->count(),
                 'waiting' => $all->filter->isWaitingOnAffiliate()->count(),
             ],
             'term' => $term,

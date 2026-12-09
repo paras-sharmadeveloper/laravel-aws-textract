@@ -12,19 +12,22 @@ use Illuminate\Support\Str;
  * Pipedrive → portal: a Merchants deal whose "Affiliate" person matches a portal affiliate
  * by email becomes a card on that affiliate's My deals board.
  *
- * Only open and won deals are brought in (lost deals stay off the board, as the client chose).
+ * Open, won and lost deals are brought in; lost ones go to the Lost column (as the client chose).
  * The deal already lives in Pipedrive, so the card is never pushed back.
  */
 class DealImporter
 {
     public const SOURCE = 'pipedrive';
 
+    /** Pipedrive deal statuses that have a card on the board */
+    public const STATUSES = ['open', 'won', 'lost'];
+
     public function __construct(private CommissionSync $commissions) {}
 
     /** True when this Pipedrive deal belongs on a portal board. */
     public function inScope(array $data): bool
     {
-        return in_array($data['status'] ?? null, ['open', 'won'], true)
+        return in_array($data['status'] ?? null, self::STATUSES, true)
             && (int) ($data['pipeline_id'] ?? 0) === (int) config('affiliate-portal-pipedrive.pipeline_id');
     }
 
@@ -41,7 +44,7 @@ class DealImporter
         $person = is_array($data['person_id'] ?? null) ? $data['person_id'] : [];
         [$first, $last] = $this->splitName((string) ($person['name'] ?? $data['person_name'] ?? ''));
         $addedAt = $this->time($data['add_time'] ?? null) ?? now();
-        $movedAt = $this->time($data['won_time'] ?? null) ?? $this->time($data['stage_change_time'] ?? null) ?? $addedAt;
+        $movedAt = $this->time($data['won_time'] ?? $data['lost_time'] ?? null) ?? $this->time($data['stage_change_time'] ?? null) ?? $addedAt;
 
         try {
             return DB::transaction(function () use ($data, $pipedriveId, $affiliateId, $person, $first, $last, $addedAt, $movedAt, $stage) {

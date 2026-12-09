@@ -20,6 +20,8 @@ class Deal extends Model
         'onboarding' => ['label' => 'Onboarding', 'color' => '#8A7BA8'],
         'funding_queue' => ['label' => 'Funding Queue', 'color' => '#A88A3F'],
         'funded' => ['label' => 'Funded', 'color' => '#BFA15A'],
+        // Marked lost in Pipedrive; reopening it there moves the card back
+        'lost' => ['label' => 'Lost', 'color' => '#B4533A'],
     ];
 
     /** "What happens next" copy for each stage after Referred, from the design. */
@@ -30,6 +32,7 @@ class Deal extends Model
         'onboarding' => 'Approved. Equipment is being configured and the install is being scheduled. No action needed from you.',
         'funding_queue' => 'Onboarding is complete. The deal is in the final funding queue, and funds go out next. No action needed from you.',
         'funded' => 'Funded. Your commission shows under Commissions. Ask the owner for three referrals.',
+        'lost' => 'This deal was marked lost. If you think it can still close, contact your DPS rep.',
     ];
 
     public const BUSINESS_TYPES = [
@@ -109,6 +112,17 @@ class Deal extends Model
         return $this->stage === 'funded';
     }
 
+    public function isLost(): bool
+    {
+        return $this->stage === 'lost';
+    }
+
+    /** Funded or lost: nothing more happens to it. */
+    public function isClosed(): bool
+    {
+        return $this->isFunded() || $this->isLost();
+    }
+
     /**
      * Required document slots: owner ID plus 3 bank and 3 processing statements,
      * or owner ID plus 1st Year Projections for a new location.
@@ -153,7 +167,7 @@ class Deal extends Model
     /** Referred deals without their documents always wait on the affiliate. */
     public function isWaitingOnAffiliate(): bool
     {
-        return $this->waiting_on_affiliate || ($this->stage === 'referred' && !$this->hasAllRequiredDocuments());
+        return !$this->isLost() && ($this->waiting_on_affiliate || ($this->stage === 'referred' && !$this->hasAllRequiredDocuments()));
     }
 
     public function daysInStage(): int
@@ -163,7 +177,7 @@ class Deal extends Model
 
     public function isLate(): bool
     {
-        return !$this->isFunded() && $this->daysInStage() >= self::LATE_AFTER_DAYS;
+        return !$this->isClosed() && $this->daysInStage() >= self::LATE_AFTER_DAYS;
     }
 
     public function nextStep(): string
