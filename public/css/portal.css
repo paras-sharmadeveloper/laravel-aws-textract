@@ -1353,3 +1353,136 @@ body.has-panel {
     font-size: 13px;
     font-weight: 600;
 }
+
+/* Collapsible sidebar (desktop): the button beside the logo; icons only when collapsed */
+.portal-brand-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid #2C3830;
+}
+
+.portal-brand-row .portal-brand {
+    border-bottom: 0;
+}
+
+.portal-collapse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    margin-top: 4px;
+    padding: 0;
+    border: 1px solid #2C3830;
+    border-radius: 10px;
+    background: transparent;
+    color: #C4C4B8;
+    cursor: pointer;
+}
+
+.portal-collapse:hover {
+    background: #1C2620;
+    color: #FBF8EE;
+}
+
+.portal-collapse .chev {
+    transition: transform 0.2s;
+    transform-origin: 14.5px 12px;
+}
+
+@media (min-width: 901px) {
+    .portal-side {
+        transition: width 0.2s, padding 0.2s;
+    }
+
+    .portal-collapsed .portal-side {
+        width: 84px;
+        padding: 26px 12px 20px;
+        overflow-x: hidden;
+    }
+
+    .portal-collapsed .portal-brand-row {
+        flex-direction: column;
+        align-items: center;
+        padding-bottom: 14px;
+    }
+
+    .portal-collapsed .portal-brand {
+        padding: 0;
+    }
+
+    .portal-collapsed .portal-brand b {
+        font-size: 24px;
+    }
+
+    .portal-collapsed .portal-brand span,
+    .portal-collapsed .portal-hello,
+    .portal-collapsed .portal-nav .soon,
+    .portal-collapsed .portal-cta span,
+    .portal-collapsed .portal-nav a > span:not(.count),
+    .portal-collapsed .portal-nav button > span,
+    .portal-collapsed .portal-nav .is-soon > span {
+        display: none;
+    }
+
+    .portal-collapsed .portal-collapse .chev {
+        transform: scaleX(-1);
+    }
+
+    .portal-collapsed .portal-nav-label {
+        height: 1px;
+        margin: 14px 8px 8px;
+        padding: 0;
+        overflow: hidden;
+        background: #2C3830;
+        color: transparent;
+    }
+
+    .portal-collapsed .portal-cta {
+        width: 52px;
+        height: 52px;
+        margin: 16px auto 4px;
+        padding: 0;
+    }
+
+    .portal-collapsed .portal-nav a,
+    .portal-collapsed .portal-nav button,
+    .portal-collapsed .portal-nav .is-soon {
+        position: relative;
+        justify-content: center;
+        padding: 0;
+    }
+
+    /* The waiting count becomes a small badge on the icon */
+    .portal-collapsed .portal-nav .count {
+        position: absolute;
+        top: 4px;
+        right: 6px;
+        min-width: 18px;
+        padding: 1px 5px;
+        font-size: 10px;
+    }
+}
+
+@media (max-width: 900px) {
+    .portal-collapse {
+        display: none;
+    }
+
+    .portal-brand-row {
+        border-bottom: 1px solid #2C3830;
+    }
+}
+
+/* Room for the collapse button beside the logo */
+.portal-brand-row .portal-brand {
+    padding-right: 0;
+}
+
+.portal-brand-row .portal-brand span {
+    letter-spacing: 3px;
+    white-space: nowrap;
+}

@@ -36,12 +36,12 @@
     $item = function ($label, $route, $view, $icon, $active) use ($icons, $waiting, $submitting) {
         $svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $icons[$icon] . '</svg>';
         if ($view && !view()->exists($view)) {
-            return '<span class="is-soon" aria-disabled="true">' . $svg . '<span>' . e($label) . '</span><span class="soon">SOON</span></span>';
+            return '<span class="is-soon" aria-disabled="true" title="' . e($label) . ' (soon)">' . $svg . '<span>' . e($label) . '</span><span class="soon">SOON</span></span>';
         }
         $count = $icon === 'applications' && $waiting ? '<span class="count" aria-label="' . $waiting . ' waiting on documents">' . $waiting . '</span>' : '';
         $current = request()->routeIs($active) && !($submitting && $route === 'portal.deals.index') ? ' aria-current="page"' : '';
 
-        return '<a href="' . e(route($route)) . '"' . $current . '>' . $svg . '<span>' . e($label) . '</span>' . $count . '</a>';
+        return '<a href="' . e(route($route)) . '" title="' . e($label) . '"' . $current . '>' . $svg . '<span>' . e($label) . '</span>' . $count . '</a>';
     };
 @endphp
 <!DOCTYPE html>
@@ -59,16 +59,27 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     @include('partials.css', ['files' => array_merge(['global'], $styles ?? [], ['portal'])])
+    {{-- Collapsed sidebar is remembered per browser; set before paint so it doesn't jump --}}
+    <script>
+        try { if (localStorage.getItem('dps-portal-sidebar') === 'collapsed') document.documentElement.classList.add('portal-collapsed'); } catch (e) {}
+    </script>
 </head>
 
 <body>
     <div class="portal">
         <aside class="portal-side" aria-label="Affiliate portal">
-            <a href="{{ route('portal.applications.index') }}" class="portal-brand"><b>DPS</b><span>AFFILIATE PORTAL</span></a>
+            <div class="portal-brand-row">
+                <a href="{{ route('portal.applications.index') }}" class="portal-brand"><b>DPS</b><span>AFFILIATE PORTAL</span></a>
+                <button type="button" class="portal-collapse" id="portalCollapse" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M9 4v16"></path><path d="M15.5 10l-2 2 2 2" class="chev"></path>
+                    </svg>
+                </button>
+            </div>
             <div class="portal-hello">Hey {{ $account->firstName() }}!</div>
             @if (view()->exists('affiliate-portal.deals.create'))
-                <a href="{{ route('portal.deals.create') }}" class="portal-cta" @if ($submitting) aria-current="page" @endif>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>Submit a deal
+                <a href="{{ route('portal.deals.create') }}" class="portal-cta" @if ($submitting) aria-current="page" @endif title="Submit a deal">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg><span>Submit a deal</span>
                 </a>
             @endif
 
@@ -110,6 +121,25 @@
             @yield('content')
         </main>
     </div>
+    <script>
+        // Collapse / expand the sidebar (desktop); the choice is remembered in this browser
+        (function () {
+            const btn = document.getElementById('portalCollapse');
+            const root = document.documentElement;
+            const sync = function () {
+                const collapsed = root.classList.contains('portal-collapsed');
+                btn.setAttribute('aria-expanded', String(!collapsed));
+                btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+                btn.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            };
+            sync();
+            btn.addEventListener('click', function () {
+                root.classList.toggle('portal-collapsed');
+                try { localStorage.setItem('dps-portal-sidebar', root.classList.contains('portal-collapsed') ? 'collapsed' : 'open'); } catch (e) {}
+                sync();
+            });
+        })();
+    </script>
     @stack('scripts')
 </body>
 
