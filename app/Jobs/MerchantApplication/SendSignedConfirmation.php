@@ -44,6 +44,13 @@ class SendSignedConfirmation implements ShouldQueue
                 $mailer = Mail::mailer('smtp');
             }
 
+            // PandaDoc: the signed agreement itself, as PandaDoc keeps it. If PandaDoc is not ready
+            // yet, this throws and the queue tries again (backoff above). GHL: our PDF confirmation.
+            $original = $application->agreement_provider === 'pandadoc';
+            $attachment = $original
+                ? app(\App\Services\MerchantApplication\PandaDocService::class)->download($application->ghl_document_id)
+                : $pdf->render($application);
+
             // Text: resources/views/emails/merchant/agreement-signed.blade.php
             [$subject, $body] = \App\Support\EmailTemplate::render('merchant.agreement-signed', [
                 'firstName' => $application->owner_first_name,
@@ -51,13 +58,14 @@ class SendSignedConfirmation implements ShouldQueue
                 // The link to upload the documents, unless they are in already
                 'link' => $application->submitted_at ? null : app(\App\Services\MerchantApplication\ApplicationService::class)->uploadLinkFor($application),
                 'days' => (int) config('merchant-application.upload_link_days'),
+                'signedCopy' => $original,
             ]);
 
             $mailer->to($application->owner_email)->send(new ApplicationSignedMail(
                 $subject,
                 $body,
-                $pdf->render($application),
-                'DPS-Agreement-Confirmation-' . Str::slug($application->business_name) . '.pdf',
+                $attachment,
+                ($original ? 'DPS-Merchant-Agreement-' : 'DPS-Agreement-Confirmation-') . Str::slug($application->business_name) . '.pdf',
             ));
 
             $application->forceFill(['confirmation_sent_at' => now()])->save();
