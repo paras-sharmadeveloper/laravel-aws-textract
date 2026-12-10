@@ -291,4 +291,33 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->assertSame(75000, Application::firstOrFail()->amount_requested);
         Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && !str_contains(json_encode($r['fields']), '75'));
     }
+
+    public function test_a_document_still_shown_as_draft_after_sending_is_not_sent_again(): void
+    {
+        // PandaDoc says "draft" for a moment after the send: no second send, no error on Step 2
+        $this->fakePandaDoc(['document.draft', 'document.draft', 'document.draft', 'document.sent']);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->travel(10)->seconds();
+        $this->getJson(route('apply.status', $application))->assertJson(['error' => null, 'agreement_sent' => true]);
+        $this->travel(10)->seconds();
+        $this->getJson(route('apply.status', $application))->assertJson(['error' => null]);
+
+        $this->assertCount(1, Http::recorded(fn(Request $r) => str_ends_with($r->url(), '/send')));
+        $this->assertNull($application->fresh()->ghl_error);
+        $this->get(route('apply.show', $application))->assertSee('data-state="emailed"', false);
+    }
+
+    public function test_a_send_refused_because_it_was_already_sent_is_not_an_error(): void
+    {
+        // Two checks at the same moment: the second send gets 409 "not a draft"
+        $this->fakePandaDoc(['document.draft'], send: Http::response(['detail' => 'Document is not in draft status'], 409));
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+
+        $this->assertNull($application->ghl_error);
+        $this->assertSame('https://app.pandadoc.com/document/v2?token=abc', $application->ghl_sign_url);
+    }
 }

@@ -61,8 +61,19 @@ class PandaDocService
 
         $status = (string) $this->checked($response, 'agreement status')->json('status');
 
+        // Already sent by us (we have its link): PandaDoc can still say "draft" for a few seconds
+        // after sending, and a second send would be refused, so it is not sent again
+        if ($status === 'document.draft' && $signUrl) {
+            return $this->state(true, 'document.sent', $signUrl);
+        }
+
         if ($status === 'document.draft') {
             $sent = $this->client()->post("/documents/{$documentId}/send", ['silent' => false]);
+
+            // 409: no longer a draft, so it was sent already (by another check at the same moment)
+            if ($sent->status() === 409) {
+                return $this->agreementStatusAfterSend($documentId);
+            }
 
             // Refused (not a busy or broken PandaDoc): the owner never gets it, so Step 2 shows the error.
             // With a sandbox key PandaDoc only sends to the sender's own email domain.
@@ -81,6 +92,16 @@ class PandaDocService
         }
 
         return $this->state(true, $status, $signUrl);
+    }
+
+    /** The state of a document that was sent, with the owner's link from its details. */
+    private function agreementStatusAfterSend(string $documentId): array
+    {
+        $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
+        $status = (string) ($details->json('status') ?: 'document.sent');
+
+        // Still shown as a draft for a moment after sending: it is sent
+        return $this->state(true, $status === 'document.draft' ? 'document.sent' : $status, $this->signerLink($details->json('recipients') ?? []));
     }
 
     /**
