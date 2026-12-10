@@ -259,7 +259,6 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
     public function test_amount_requested_is_saved_and_filled_in_the_document(): void
     {
-        config(['merchant-application.pandadoc.amount_field' => 'Deal.Amount_Requested']);
         $this->fakePandaDoc();
 
         $this->post(route('apply.store'), $this->step1(['amount_requested' => '$50,000']))->assertRedirect();
@@ -282,14 +281,33 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->assertSame(0, Application::count());
     }
 
-    public function test_without_a_template_field_the_amount_is_not_sent_to_pandadoc(): void
+    public function test_a_field_the_template_does_not_have_is_left_out(): void
     {
+        // The template's fields: the amount field is not named there yet
         $this->fakePandaDoc();
+        Http::fake([self::PD . '/templates/tpl-pd/details' => Http::response(['fields' => [
+            ['name' => 'Person.FirstName', 'merge_field' => 'Person.FirstName'],
+            ['name' => 'Text', 'merge_field' => null],
+        ]])]);
 
         $this->post(route('apply.store'), $this->step1(['amount_requested' => '75000']))->assertRedirect();
 
         $this->assertSame(75000, Application::firstOrFail()->amount_requested);
-        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && !str_contains(json_encode($r['fields']), '75'));
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && $r['fields'] === ['Person.FirstName' => ['value' => 'Sam']]);
+    }
+
+    public function test_once_the_template_names_the_amount_field_it_is_filled(): void
+    {
+        $this->fakePandaDoc();
+        Http::fake([self::PD . '/templates/tpl-pd/details' => Http::response(['fields' => [
+            ['name' => 'Deal.Amount_Requested', 'merge_field' => 'Deal.Amount_Requested'],
+            ['name' => 'Organization.Address.City', 'merge_field' => 'Organization.Address.City'],
+        ]])]);
+
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '75000']))->assertRedirect();
+
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents'
+            && $r['fields'] === ['Organization.Address.City' => ['value' => 'Brooklyn'], 'Deal.Amount_Requested' => ['value' => '$75,000']]);
     }
 
     public function test_a_document_still_shown_as_draft_after_sending_is_not_sent_again(): void

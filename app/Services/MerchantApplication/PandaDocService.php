@@ -5,6 +5,7 @@ namespace App\Services\MerchantApplication;
 use App\Models\MerchantApplication\Application;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -32,7 +33,7 @@ class PandaDocService
                 'last_name' => $application->owner_last_name,
                 'role' => config('merchant-application.pandadoc.signer_role'),
             ]],
-            'fields' => $this->fields($application),
+            'fields' => $this->onlyTemplateFields($this->fields($application)),
             'metadata' => ['application_id' => (string) $application->public_id],
         ]), 'agreement create');
 
@@ -161,6 +162,33 @@ class PandaDocService
             ->filter(fn($value) => $value !== null && $value !== '')
             ->map(fn($value) => ['value' => (string) $value])
             ->all();
+    }
+
+    /**
+     * Only the fields the template has (a field missing from the template, e.g. before the amount
+     * field is named there, is left out instead of risking the document). The template's field
+     * names are kept 10 minutes; if they cannot be read, everything is sent.
+     */
+    private function onlyTemplateFields(array $fields): array
+    {
+        $template = (string) config('merchant-application.pandadoc.template_id');
+
+        $names = Cache::remember("pandadoc-template-fields:{$template}", now()->addMinutes(10), function () use ($template) {
+            try {
+                $response = $this->client()->get("/templates/{$template}/details");
+            } catch (\Throwable) {
+                return null;
+            }
+
+            $names = $response->successful()
+                ? collect($response->json('fields') ?? [])->flatMap(fn($f) => [$f['merge_field'] ?? null, $f['name'] ?? null])->filter()->unique()->values()->all()
+                : [];
+
+            // Nothing read: not kept, and everything is sent
+            return $names ?: null;
+        });
+
+        return $names === null ? $fields : array_intersect_key($fields, array_flip($names));
     }
 
     /** "12 Court Street" → ['12', 'Court Street']; without a number the whole street is the street. */

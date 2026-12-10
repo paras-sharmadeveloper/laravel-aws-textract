@@ -56,8 +56,8 @@ return [
         'template_id' => env('PANDADOC_TEMPLATE_ID', '9i5vpM3Czst3WorTwxTVDQ'),
         // Template role the owner signs as
         'signer_role' => env('PANDADOC_SIGNER_ROLE', 'Client'),
-        // [TODO] Template field for "Amount requested" (its field name in PandaDoc, e.g. Deal.Amount_Requested)
-        'amount_field' => env('PANDADOC_AMOUNT_FIELD'),
+        // Template field the Step 1 "Amount requested" goes into (the field's name in the PandaDoc template)
+        'amount_field' => env('PANDADOC_AMOUNT_FIELD', 'Deal.Amount_Requested'),
         // Shared key of the webhook (Developer Dashboard → Webhooks), for /webhooks/pandadoc
         'webhook_key' => env('PANDADOC_WEBHOOK_KEY'),
         // Seconds Step 1 waits for PandaDoc to finish the document, so Step 2 opens with the link
