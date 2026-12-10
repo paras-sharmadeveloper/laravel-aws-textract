@@ -224,7 +224,7 @@
                 <div class="phone">
                     <div class="phone-prefix">$</div>
                     <input id="amountRequested" name="amount_requested" type="text" inputmode="numeric" required
-                        maxlength="12" autocomplete="off" placeholder="e.g. 50,000"
+                        maxlength="13" autocomplete="off" placeholder="e.g. 50,000"
                         value="{{ $val('amount_requested') }}"
                         @error('amount_requested') aria-invalid="true" aria-describedby="amountRequestedError" @enderror>
                 </div>
