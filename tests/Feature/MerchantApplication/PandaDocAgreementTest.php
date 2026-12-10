@@ -221,6 +221,30 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->assertStringNotContainsString(basename($first), json_encode($application->fresh()->toArray()));
     }
 
+    public function test_the_agreement_is_sent_as_the_configured_sender(): void
+    {
+        config(['merchant-application.pandadoc.sender_email' => 'submit@example.com']);
+        $this->fakePandaDoc([404, 'document.draft']);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents/pd-1/send'
+            && $r['silent'] === false
+            && $r['sender'] === ['email' => 'submit@example.com']);
+        // The document is that user's too, so it shows under their name in PandaDoc
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && $r['owner'] === ['email' => 'submit@example.com']);
+    }
+
+    public function test_without_a_configured_sender_the_key_owner_sends_it(): void
+    {
+        $this->fakePandaDoc([404, 'document.draft']);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents/pd-1/send' && !isset($r['sender']));
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && !isset($r['owner']));
+    }
+
     public function test_a_refused_send_shows_the_error_and_try_again_sends_it(): void
     {
         // Sandbox: PandaDoc refuses a recipient outside the sender's email domain, then sends on "Try again"

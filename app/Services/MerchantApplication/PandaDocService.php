@@ -35,7 +35,7 @@ class PandaDocService
             ]],
             'fields' => $this->onlyTemplateFields($this->fields($application)),
             'metadata' => ['application_id' => (string) $application->public_id],
-        ]), 'agreement create');
+        ] + ($this->senderEmail() ? ['owner' => ['email' => $this->senderEmail()]] : [])), 'agreement create');
 
         $id = $response->json('id');
 
@@ -78,7 +78,7 @@ class PandaDocService
         }
 
         if ($status === 'document.draft') {
-            $sent = $this->client()->post("/documents/{$documentId}/send", ['silent' => false]);
+            $sent = $this->client()->post("/documents/{$documentId}/send", $this->sendOptions());
 
             // 409: no longer a draft, so it was sent already (by another check at the same moment)
             if ($sent->status() === 409) {
@@ -99,6 +99,27 @@ class PandaDocService
         }
 
         return $this->state(true, $status, $signUrl);
+    }
+
+    /**
+     * Sent by PandaDoc's email too (not silent). With PANDADOC_SENDER_EMAIL set, that workspace
+     * member is the sender instead of the API key's owner.
+     */
+    private function sendOptions(): array
+    {
+        $options = ['silent' => false];
+
+        if ($sender = $this->senderEmail()) {
+            $options['sender'] = ['email' => $sender];
+        }
+
+        return $options;
+    }
+
+    /** PANDADOC_SENDER_EMAIL: the workspace member who owns and sends the document, or null for the key's owner. */
+    private function senderEmail(): ?string
+    {
+        return trim((string) config('merchant-application.pandadoc.sender_email')) ?: null;
     }
 
     /** The state of a document that was sent, with the owner's link from its details. */

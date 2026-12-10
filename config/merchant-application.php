@@ -59,6 +59,9 @@ return [
         'template_id' => env('PANDADOC_TEMPLATE_ID', '9i5vpM3Czst3WorTwxTVDQ'),
         // Template role the owner signs as
         'signer_role' => env('PANDADOC_SIGNER_ROLE', 'Client'),
+        // Workspace member the agreement is sent as (their name is on PandaDoc's email). Empty: the
+        // API key's owner sends it, as before. Any member of the workspace works with the same key.
+        'sender_email' => env('PANDADOC_SENDER_EMAIL'),
         // Template field the Step 1 "Amount requested" goes into (the field's name in the PandaDoc template)
         'amount_field' => env('PANDADOC_AMOUNT_FIELD', 'Deal.Amount_Requested'),
         // Shared key of the webhook (Developer Dashboard → Webhooks), for /webhooks/pandadoc
