@@ -16,6 +16,7 @@
         'owner_last_name' => $application->owner_last_name,
         'owner_phone' => $application->owner_phone,
         'owner_email' => $application->owner_email,
+        'amount_requested' => $application->amount_requested ? number_format($application->amount_requested) : null,
     ] : [];
     $val = fn(string $key, $default = null) => old($key, $saved[$key] ?? $default);
     $hasPlace = filled($val('place_id'));
@@ -216,6 +217,19 @@
                     @error('owner_email') aria-invalid="true" aria-describedby="ownerEmailError" @enderror>
                 @error('owner_email')
                     <span class="ma-error" id="ownerEmailError">{{ $message }}</span>
+                @enderror
+            </div>
+            <div class="field ma-field-wide">
+                <label for="amountRequested">Amount requested <span class="req">*</span></label>
+                <div class="phone">
+                    <div class="phone-prefix">$</div>
+                    <input id="amountRequested" name="amount_requested" type="text" inputmode="numeric" required
+                        maxlength="12" autocomplete="off" placeholder="e.g. 50,000"
+                        value="{{ $val('amount_requested') }}"
+                        @error('amount_requested') aria-invalid="true" aria-describedby="amountRequestedError" @enderror>
+                </div>
+                @error('amount_requested')
+                    <span class="ma-error" id="amountRequestedError">{{ $message }}</span>
                 @enderror
             </div>
         </div>

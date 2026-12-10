@@ -253,4 +253,39 @@ class PandaDocAgreementTest extends ApplicationTestCase
         \Illuminate\Support\Facades\Mail::assertNothingSent();
         $this->assertNull($application->fresh()->confirmation_sent_at);
     }
+
+    public function test_amount_requested_is_saved_and_filled_in_the_document(): void
+    {
+        config(['merchant-application.pandadoc.amount_field' => 'Deal.Amount_Requested']);
+        $this->fakePandaDoc();
+
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '$50,000']))->assertRedirect();
+        $application = Application::firstOrFail();
+
+        $this->assertSame(50000, $application->amount_requested);
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents'
+            && ($r['fields']['Deal.Amount_Requested'] ?? null) === ['value' => '$50,000']);
+
+        // Shown back when the applicant changes the details, and on the admin page
+        $this->get(route('apply.show', [$application, 'edit' => 1]))->assertSee('value="50,000"', false);
+    }
+
+    public function test_a_wrong_amount_is_refused(): void
+    {
+        $this->fakePandaDoc();
+
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '0']))->assertSessionHasErrors('amount_requested');
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => 'lots']))->assertSessionHasErrors('amount_requested');
+        $this->assertSame(0, Application::count());
+    }
+
+    public function test_without_a_template_field_the_amount_is_not_sent_to_pandadoc(): void
+    {
+        $this->fakePandaDoc();
+
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '75000']))->assertRedirect();
+
+        $this->assertSame(75000, Application::firstOrFail()->amount_requested);
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && !str_contains(json_encode($r['fields']), '75'));
+    }
 }

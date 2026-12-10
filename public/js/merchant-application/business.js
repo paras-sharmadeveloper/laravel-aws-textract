@@ -334,6 +334,8 @@
         if (!$('ownerLastName').value.trim()) out.push('last name');
         if (!/^[2-9]\d{9}$/.test(phoneDigits())) out.push('a 10-digit cell');
         if (!emailRegex.test($('ownerEmail').value.trim())) out.push('a valid email');
+        const amount = parseInt($('amountRequested').value.replace(/\D/g, ''), 10);
+        if (!(amount >= 1 && amount <= 99999999)) out.push('the amount requested');
         return out;
     }
 
@@ -366,6 +368,12 @@
         const d = phoneDigits().slice(0, 10);
         this.value = d.length > 6 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6)
             : d.length > 3 ? '(' + d.slice(0, 3) + ') ' + d.slice(3) : d;
+    });
+
+    // Format the amount as 50,000 while typing (whole dollars)
+    $('amountRequested').addEventListener('input', function () {
+        const d = this.value.split('.')[0].replace(/\D/g, '').replace(/^0+/, '').slice(0, 8);
+        this.value = d ? Number(d).toLocaleString('en-US') : '';
     });
 
     form.addEventListener('input', update);

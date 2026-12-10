@@ -180,6 +180,8 @@
                     <dd>{{ $application->establishment_type }}</dd>
                     <dt>Locations</dt>
                     <dd>{{ $application->locations }}{{ $application->new_location ? ' · new location' : '' }}</dd>
+                    <dt>Amount requested</dt>
+                    <dd>{{ $application->amount_requested ? '$' . number_format($application->amount_requested) : '—' }}</dd>
                     <dt>Affiliate</dt>
                     <dd>{{ $application->affiliate?->name ?? 'Direct' }}</dd>
                 </dl>

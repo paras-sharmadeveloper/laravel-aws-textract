@@ -883,3 +883,8 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Step 1: "Amount requested" takes the whole row under the owner details */
+.ma .grid-2 > .ma-field-wide {
+    grid-column: 1 / -1;
+}
