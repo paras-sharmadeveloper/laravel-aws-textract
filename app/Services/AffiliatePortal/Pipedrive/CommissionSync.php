@@ -72,7 +72,7 @@ class CommissionSync
             'affiliate_id' => $affiliateId,
             'portal_deal_id' => $portalDeal?->id,
             'pipedrive_deal_id' => $pipedriveId,
-            'merchant_name' => Str::limit($data['org_id']['name'] ?? $data['org_name'] ?? $data['title'] ?? 'Deal ' . $pipedriveId, 250, ''),
+            'merchant_name' => DealImporter::businessName($data) ?: 'Deal ' . $pipedriveId,
             'business_type' => $portalDeal?->business_type ?? $commission->business_type,
             'funded_at' => Carbon::parse($data['won_time'] ?? $data['close_time'] ?? now())->toDateString(),
             'funded_amount' => $funding ?? 0,
