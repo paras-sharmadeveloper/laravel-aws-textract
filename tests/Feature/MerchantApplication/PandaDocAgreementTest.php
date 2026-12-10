@@ -472,4 +472,28 @@ class PandaDocAgreementTest extends ApplicationTestCase
         (new \App\Jobs\MerchantApplication\SendUploadLinkAfterSigning($application->id))->handle(app(\App\Services\MerchantApplication\ApplicationService::class));
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\LeadSubmittedMail::class, 1);
     }
+
+    public function test_the_affiliate_is_in_cc_on_the_document(): void
+    {
+        \App\Models\Affiliate::create(['name' => 'Jane Doe Smith', 'slug' => 'janedoe', 'email' => 'jane@example.com']);
+        $this->fakePandaDoc();
+
+        $this->post(route('apply.store'), $this->step1(['affiliate' => 'janedoe']))->assertRedirect();
+
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && $r['recipients'] === [
+            ['email' => 'sam@example.com', 'first_name' => 'Sam', 'last_name' => 'Lee', 'role' => 'Client'],
+            // No role: a CC, who gets the document and does not sign
+            ['email' => 'jane@example.com', 'first_name' => 'Jane', 'last_name' => 'Doe Smith'],
+        ]);
+    }
+
+    public function test_no_cc_for_a_direct_application_or_an_affiliate_without_email(): void
+    {
+        \App\Models\Affiliate::create(['name' => 'No Mail', 'slug' => 'nomail', 'email' => null]);
+        $this->fakePandaDoc();
+
+        $this->post(route('apply.store'), $this->step1(['affiliate' => 'nomail']))->assertRedirect();
+
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && count($r['recipients']) === 1);
+    }
 }

@@ -32,7 +32,7 @@ class PandaDocService
                 'first_name' => $application->owner_first_name,
                 'last_name' => $application->owner_last_name,
                 'role' => config('merchant-application.pandadoc.signer_role'),
-            ]],
+            ], ...$this->affiliateCc($application)],
             'fields' => $this->onlyTemplateFields($this->fields($application)),
             'metadata' => ['application_id' => (string) $application->public_id],
         ] + ($this->senderEmail() ? ['owner' => ['email' => $this->senderEmail()]] : [])), 'agreement create');
@@ -120,6 +120,28 @@ class PandaDocService
     private function senderEmail(): ?string
     {
         return trim((string) config('merchant-application.pandadoc.sender_email')) ?: null;
+    }
+
+    /**
+     * The affiliate whose link the application came through, in CC (a recipient without a role
+     * is a CC in PandaDoc: they get the document, they do not sign). Not when it is the owner.
+     */
+    private function affiliateCc(Application $application): array
+    {
+        $affiliate = $application->affiliate;
+        $email = trim((string) $affiliate?->email);
+
+        if ($email === '' || strcasecmp($email, (string) $application->owner_email) === 0) {
+            return [];
+        }
+
+        $name = trim((string) $affiliate->name);
+
+        return [[
+            'email' => $email,
+            'first_name' => (string) strtok($name, ' '),
+            'last_name' => trim((string) substr($name, strlen((string) strtok($name, ' ')))),
+        ]];
     }
 
     /** The state of a document that was sent, with the owner's link from its details. */
