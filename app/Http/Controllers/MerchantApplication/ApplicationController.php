@@ -159,7 +159,8 @@ class ApplicationController extends Controller
             'owner_email' => 'required|email:rfc|max:255',
             'owner_phone' => ['required', 'regex:/^[2-9]\d{9}$/'],
             // [TODO] required on the server too, once the existing tests send it (the form requires it)
-            'amount_requested' => 'nullable|integer|min:1|max:99999999',
+            // Up to $100 million
+            'amount_requested' => 'nullable|integer|min:1|max:100000000',
             'affiliate' => 'nullable|string|max:100',
         ], [
             'place_id.required' => 'Search for your business and pick it from the list.',

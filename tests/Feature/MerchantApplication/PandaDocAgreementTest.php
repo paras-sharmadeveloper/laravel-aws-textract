@@ -303,6 +303,8 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
         $this->post(route('apply.store'), $this->step1(['amount_requested' => '0']))->assertSessionHasErrors('amount_requested');
         $this->post(route('apply.store'), $this->step1(['amount_requested' => 'lots']))->assertSessionHasErrors('amount_requested');
+        // Over $100 million
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '100,000,001']))->assertSessionHasErrors('amount_requested');
         $this->assertSame(0, Application::count());
     }
 
@@ -495,5 +497,17 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->post(route('apply.store'), $this->step1(['affiliate' => 'nomail']))->assertRedirect();
 
         Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && count($r['recipients']) === 1);
+    }
+
+    public function test_up_to_100_million_can_be_requested(): void
+    {
+        config(['merchant-application.pandadoc.amount_field' => 'Deal.Amount_Requested']);
+        $this->fakePandaDoc();
+
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '$100,000,000']))->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(100000000, Application::firstOrFail()->amount_requested);
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents'
+            && ($r['fields']['Deal.Amount_Requested'] ?? null) === ['value' => '$100,000,000']);
     }
 }
