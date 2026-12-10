@@ -240,7 +240,7 @@
             <p>Changing these details prepares a new agreement for you to sign.
                 <a href="{{ route('apply.show', $application) }}" class="ma-text-link">Keep them and go back to the agreement</a></p>
         @else
-            <p>That's all we need to prepare your application. Tax ID and other details come later.</p>
+            <p>That's all we need to prepare your application. Other details come later.</p>
         @endif
         <button type="submit" class="ma-btn-primary" id="continueBtn" disabled>
             <span class="ma-btn-spinner" aria-hidden="true"></span>
