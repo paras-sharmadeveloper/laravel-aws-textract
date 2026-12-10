@@ -52,7 +52,7 @@ class DealImporter
                 $deal->forceFill([
                     'affiliate_id' => $affiliateId,
                     'source' => self::SOURCE,
-                    'business_name' => self::businessName($data) ?: "Deal {$pipedriveId}",
+                    'business_name' => Str::limit((string) ($data['org_id']['name'] ?? $data['org_name'] ?? $data['title'] ?? "Deal {$pipedriveId}"), 250, ''),
                     'address' => (string) ($data['org_id']['address'] ?? ''),
                     'business_type' => '',
                     'locations' => 1,
@@ -98,7 +98,7 @@ class DealImporter
         [$first, $last] = $this->splitName((string) ($person['name'] ?? $data['person_name'] ?? ''));
 
         $fields = array_filter([
-            'business_name' => self::businessName($data),
+            'business_name' => Str::limit((string) ($org['name'] ?? $data['org_name'] ?? $data['title'] ?? ''), 250, ''),
             'address' => (string) ($org['address'] ?? ''),
             'owner_first_name' => $first,
             'owner_last_name' => $last,
@@ -114,19 +114,6 @@ class DealImporter
         if ($deal->isDirty()) {
             $deal->forceFill(['pipedrive_synced_at' => now()])->save();
         }
-    }
-
-    /**
-     * The business as the portal shows it: its DBA. In Pipedrive the deal title is the DBA
-     * ("Original Pete's Pizza & Wings") and the organization is the legal name ("GGeras LLC"),
-     * so the title comes first and the organization only stands in when there is no title.
-     */
-    public static function businessName(array $data): string
-    {
-        $org = is_array($data['org_id'] ?? null) ? $data['org_id'] : [];
-        $name = trim((string) ($data['title'] ?? '')) ?: trim((string) ($org['name'] ?? $data['org_name'] ?? ''));
-
-        return Str::limit($name, 250, '');
     }
 
     private function primary($values): string

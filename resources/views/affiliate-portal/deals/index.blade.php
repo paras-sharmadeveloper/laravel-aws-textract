@@ -17,7 +17,7 @@
         ['ALL DEALS', $stats['total'], ''],
         ['IN PROGRESS', $stats['active'], ''],
         ['WON · FUNDED', $stats['funded'], 'is-gold'],
-        ['DOES NOT QUALIFY', $stats['lost'], 'is-lost'],
+        ['LOST', $stats['lost'], 'is-lost'],
         ['WAITING ON YOU', $stats['waiting'], 'is-warm'],
     ];
     $docRows = ['owner_id' => 'Owner ID', 'bank' => 'Bank statements (3 months)', 'processing' => 'Processing statements (3 months)', 'projections' => '1st Year Projections'];
@@ -102,7 +102,7 @@
                         @endif
                         <span class="deal-foot">
                             <span>Sent {{ $deal->created_at->timezone($tz)->format('M j') }}</span>
-                            <span class="{{ $deal->isLate() ? 'is-late' : '' }}">{{ $deal->isFunded() ? 'Funded' : ($deal->isLost() ? 'Does not qualify · ' . ($deal->stage_changed_at ?? $deal->updated_at)->timezone($tz)->format('M j') : $deal->daysInStage() . ' ' . \Illuminate\Support\Str::plural('day', $deal->daysInStage()) . ' here') }}</span>
+                            <span class="{{ $deal->isLate() ? 'is-late' : '' }}">{{ $deal->isFunded() ? 'Funded' : ($deal->isLost() ? 'Lost ' . ($deal->stage_changed_at ?? $deal->updated_at)->timezone($tz)->format('M j') : $deal->daysInStage() . ' ' . \Illuminate\Support\Str::plural('day', $deal->daysInStage()) . ' here') }}</span>
                         </span>
                     </a>
                 @empty
@@ -193,7 +193,7 @@
                     @endforeach
                 </ol>
                 @if ($selected->isLost())
-                    <p class="deal-lost-note">Does not qualify since {{ ($selected->stage_changed_at ?? $selected->updated_at)->timezone($tz)->format('M j, Y') }}</p>
+                    <p class="deal-lost-note">Marked lost {{ ($selected->stage_changed_at ?? $selected->updated_at)->timezone($tz)->format('M j, Y') }}</p>
                 @endif
             </div>
 

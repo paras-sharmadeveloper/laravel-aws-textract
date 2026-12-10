@@ -26,9 +26,9 @@ class AffiliateRefreshTest extends PortalTestCase
 
     private function deal(int $id, string $affiliateEmail, int $ownerId, string $status = 'open'): array
     {
-        return ['id' => $id, 'title' => "Taqueria $id", 'org_name' => "Taqueria $id Holdings LLC", 'status' => $status, 'pipeline_id' => 9, 'stage_id' => 93,
+        return ['id' => $id, 'title' => "Deal $id", 'org_name' => "Taqueria $id", 'status' => $status, 'pipeline_id' => 9, 'stage_id' => 93,
             'user_id' => ['id' => $ownerId, 'name' => "Owner $ownerId"], 'add_time' => '2026-11-01 15:00:00',
-            'org_id' => ['name' => "Taqueria $id Holdings LLC", 'value' => 700 + $id, 'address' => '5 Main St'],
+            'org_id' => ['name' => "Taqueria $id", 'value' => 700 + $id, 'address' => '5 Main St'],
             'person_id' => ['name' => 'Rosa Diaz', 'value' => 800 + $id, 'email' => [['value' => 'rosa@example.com', 'primary' => true]]],
             'affkey' => ['name' => 'X', 'value' => 5, 'email' => [['value' => $affiliateEmail, 'primary' => true]]]];
     }

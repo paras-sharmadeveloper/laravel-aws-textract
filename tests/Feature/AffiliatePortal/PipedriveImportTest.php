@@ -29,14 +29,14 @@ class PipedriveImportTest extends PortalTestCase
     {
         return array_replace([
             'id' => $id,
-            'title' => "Taqueria $id",
+            'title' => "Deal $id",
             'status' => 'open',
             'pipeline_id' => 9,
             'stage_id' => 93,
             'add_time' => '2026-11-01 15:00:00',
             'stage_change_time' => '2026-11-10 15:00:00',
             'won_time' => null,
-            'org_id' => ['name' => "Taqueria $id Holdings LLC", 'value' => 700 + $id, 'address' => '5 Main St, Queens, NY'],
+            'org_id' => ['name' => "Taqueria $id", 'value' => 700 + $id, 'address' => '5 Main St, Queens, NY'],
             'person_id' => ['name' => 'Rosa Diaz', 'value' => 800 + $id,
                 'email' => [['value' => 'rosa@example.com', 'primary' => true]], 'phone' => [['value' => '(646) 555-0123', 'primary' => true]]],
             'affkey' => ['name' => 'Jane Doe', 'value' => 501, 'email' => [['value' => 'JaneDoe@Example.com', 'primary' => true]]],
@@ -125,13 +125,13 @@ class PipedriveImportTest extends PortalTestCase
         app(DealPuller::class)->pull(1);
         $this->assertNotSoftDeleted($deal);
         $this->assertSame('lost', $deal->fresh()->stage);
-        $this->assertDatabaseHas('portal_notifications', ['title' => 'Taqueria 1 moved to Does not qualify']);
+        $this->assertDatabaseHas('portal_notifications', ['title' => 'Taqueria 1 moved to Lost']);
 
         $this->get(route('portal.deals.index'))->assertOk()
             ->assertSeeInOrder(['<h2 id="col-lost">', 'Taqueria 1'], false)
-            ->assertSeeInOrder(['DOES NOT QUALIFY', '<strong>1</strong>'], false);
+            ->assertSeeInOrder(['LOST', '<strong>1</strong>'], false);
         $this->get(route('portal.deals.index', ['deal' => $deal->id]))->assertOk()
-            ->assertSee('This deal does not qualify.')->assertSee('Does not qualify since')->assertDontSee('Holdings LLC')->assertDontSee('deal-next is-waiting', false);
+            ->assertSee('This deal was marked lost.')->assertSee('Marked lost')->assertDontSee('deal-next is-waiting', false);
 
         $this->fake(single: [1 => $this->pdDeal(1, ['stage_id' => 92])]);
         app(DealPuller::class)->pull(1);
@@ -153,7 +153,7 @@ class PipedriveImportTest extends PortalTestCase
 
         // All 3 · in progress 1 · won 1 · lost 1
         $this->get(route('portal.deals.index'))->assertOk()->assertSeeInOrder([
-            'ALL DEALS', '<strong>3</strong>', 'IN PROGRESS', '<strong>1</strong>', 'WON · FUNDED', '<strong>1</strong>', 'DOES NOT QUALIFY', '<strong>1</strong>',
+            'ALL DEALS', '<strong>3</strong>', 'IN PROGRESS', '<strong>1</strong>', 'WON · FUNDED', '<strong>1</strong>', 'LOST', '<strong>1</strong>',
         ], false);
 
         // Lost and funded cards are not read again on every scheduled sync
@@ -210,8 +210,8 @@ class PipedriveImportTest extends PortalTestCase
 
         // Renamed, new address, new owner, new commission, credited to another affiliate
         $this->fake(single: [4 => $this->pdDeal(4, [
-            'status' => 'won', 'won_time' => '2026-11-20 15:00:00', 'title' => 'Taqueria Uno',
-            'org_id' => ['name' => 'Uno Holdings LLC', 'value' => 704, 'address' => '9 Elm St, Bronx, NY'],
+            'status' => 'won', 'won_time' => '2026-11-20 15:00:00', 'title' => 'Ignored when the org has a name',
+            'org_id' => ['name' => 'Taqueria Uno', 'value' => 704, 'address' => '9 Elm St, Bronx, NY'],
             'person_id' => ['name' => 'Ana Ruiz', 'value' => 900, 'email' => [['value' => 'ana@example.com', 'primary' => true]], 'phone' => [['value' => '718-555-0100', 'primary' => true]]],
             'affkey' => ['name' => 'Mike', 'value' => 502, 'email' => [['value' => 'mike@example.com', 'primary' => true]]],
             'commkey' => 2500,

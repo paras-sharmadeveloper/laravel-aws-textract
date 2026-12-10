@@ -58,7 +58,7 @@ class Coverage
 
             return [
                 'id' => (int) $d['id'],
-                'business' => Str::limit(DealImporter::businessName($d), 60),
+                'business' => Str::limit((string) ($d['org_name'] ?? $d['title'] ?? ''), 60),
                 'status' => (string) ($d['status'] ?? ''),
                 'affiliate' => (string) ($person['name'] ?? '—'),
                 'reason' => $group,

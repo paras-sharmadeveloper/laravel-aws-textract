@@ -31,9 +31,9 @@ class PipedriveSyncPageTest extends PortalTestCase
 
     private function deal(int $id, array $affiliate): array
     {
-        return ['id' => $id, 'title' => "Taqueria $id", 'org_name' => "Taqueria $id Holdings LLC", 'status' => 'won', 'pipeline_id' => 9, 'stage_id' => 85,
+        return ['id' => $id, 'title' => "Deal $id", 'org_name' => "Taqueria $id", 'status' => 'won', 'pipeline_id' => 9, 'stage_id' => 85,
             'add_time' => '2026-11-01 15:00:00', 'won_time' => '2026-11-20 15:00:00',
-            'org_id' => ['name' => "Taqueria $id Holdings LLC", 'value' => 700 + $id, 'address' => '5 Main St'],
+            'org_id' => ['name' => "Taqueria $id", 'value' => 700 + $id, 'address' => '5 Main St'],
             'person_id' => ['name' => 'Rosa Diaz', 'value' => 800 + $id, 'email' => [['value' => 'rosa@example.com', 'primary' => true]]],
             'affkey' => $affiliate, 'commkey' => 1500, 'fundkey' => 50000];
     }
