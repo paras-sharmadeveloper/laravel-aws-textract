@@ -82,9 +82,12 @@ class PandaDocAgreementTest extends ApplicationTestCase
         Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/proposals/templates/send') || str_contains($r->url(), '/contacts/upsert'));
         $this->assertNull($application->ghl_contact_id);
 
+        // No "Open and sign" button: the owner signs from PandaDoc's email
         $this->get(route('apply.show', $application))->assertOk()
-            ->assertSee('data-state="ready"', false)
-            ->assertSee('https://app.pandadoc.com/document/v2?token=abc', false);
+            ->assertSee('data-state="emailed"', false)
+            ->assertSee('We emailed your agreement to sam@example.com.')
+            ->assertDontSee('Open and sign the agreement')
+            ->assertDontSee('https://app.pandadoc.com/document/v2?token=abc', false);
     }
 
     public function test_completed_in_pandadoc_marks_the_application_signed(): void
