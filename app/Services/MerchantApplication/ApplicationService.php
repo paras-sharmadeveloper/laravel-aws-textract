@@ -25,6 +25,7 @@ class ApplicationService
         private GhlService $ghl,
         private DocumentStorage $storage,
         private PipedriveApplication $pipedrive,
+        private PandaDocService $pandadoc,
     ) {}
 
     /**
@@ -61,7 +62,7 @@ class ApplicationService
 
         if ($application) {
             // Changed details need a new agreement
-            $application->update($attributes + ['ghl_document_id' => null, 'ghl_sign_url' => null, 'agreement_sent_at' => null]);
+            $application->update($attributes + ['ghl_document_id' => null, 'ghl_sign_url' => null, 'agreement_sent_at' => null, 'agreement_provider' => null]);
         } else {
             $application = Application::create($attributes);
         }
@@ -82,6 +83,11 @@ class ApplicationService
         }
 
         try {
+            // PandaDoc: Step 1 is saved here and the document is made from it; no GHL contact
+            if (config('merchant-application.agreement_provider') === 'pandadoc' || $application->agreement_provider === 'pandadoc') {
+                return $this->preparePandaDocAgreement($application);
+            }
+
             $contact = $this->ghl->upsertContact([
                 'first_name' => $application->owner_first_name,
                 'last_name' => $application->owner_last_name,
@@ -111,12 +117,45 @@ class ApplicationService
             if (!$application->ghl_document_id) {
                 $application->update([
                     'ghl_document_id' => $this->ghl->sendAgreement($contact['id']),
+                    'agreement_provider' => 'ghl',
                     'agreement_sent_at' => now(),
                 ]);
             }
 
             $application->update(['ghl_error' => null]);
             $this->refreshSignature($application, force: true);
+        } catch (GhlException $e) {
+            $application->update(['ghl_error' => $e->getMessage()]);
+        }
+
+        return $application;
+    }
+
+    /**
+     * PandaDoc: make the document from the template with Step 1 filled in. PandaDoc sends it
+     * (with its own email to the owner) once it is ready, a few seconds later: Step 1 waits for
+     * that, so Step 2 opens with the signing link. Failures are saved like GHL's.
+     */
+    private function preparePandaDocAgreement(Application $application): Application
+    {
+        try {
+            if (!$application->ghl_document_id) {
+                $application->update([
+                    'ghl_document_id' => $this->pandadoc->createAgreement($application),
+                    'agreement_provider' => 'pandadoc',
+                    'ghl_sign_url' => null,
+                    'agreement_sent_at' => now(),
+                ]);
+            }
+
+            $application->update(['ghl_error' => null]);
+            $this->refreshSignature($application, force: true);
+
+            for ($i = 0; !$application->ghl_sign_url && !$application->isSigned() && $application->ghl_document_id
+                && $i < config('merchant-application.pandadoc.wait_seconds'); $i++) {
+                \Illuminate\Support\Sleep::for(1)->second();
+                $this->refreshSignature($application, force: true);
+            }
         } catch (GhlException $e) {
             $application->update(['ghl_error' => $e->getMessage()]);
         }
@@ -141,9 +180,18 @@ class ApplicationService
         $application->update(['agreement_checked_at' => now()]);
 
         try {
-            $state = $this->ghl->agreementStatus($application->ghl_document_id, $application->agreement_sent_at ?? $application->created_at);
+            $state = $application->agreement_provider === 'pandadoc'
+                ? $this->pandadoc->agreementStatus($application->ghl_document_id, $application->ghl_sign_url)
+                : $this->ghl->agreementStatus($application->ghl_document_id, $application->agreement_sent_at ?? $application->created_at);
         } catch (GhlException $e) {
             Log::info('Agreement status check failed', ['application' => $application->id, 'error' => $e->getMessage()]);
+
+            return $application;
+        }
+
+        // PandaDoc could not make the document: "Try again" makes a new one
+        if ($state['failed'] ?? false) {
+            $application->update(['ghl_document_id' => null, 'ghl_sign_url' => null, 'ghl_error' => 'PandaDoc could not create the document.']);
 
             return $application;
         }
@@ -177,24 +225,21 @@ class ApplicationService
     {
         $this->assertSigned($application);
 
-        $token = Str::random(40);
-
         $application->update([
             'documents_method' => 'later',
             'status' => $application->isComplete() ? 'complete' : 'documents_pending',
-            'upload_token' => hash('sha256', $token),
-            'upload_token_expires_at' => now()->addDays((int) config('merchant-application.upload_link_days')),
         ]);
 
-        $url = route('apply.link', $token);
+        // The same link as in the "agreement signed" email, if it was sent
+        $url = $this->uploadLinkFor($application);
         $days = (int) config('merchant-application.upload_link_days');
 
-        $sent = PortalMailer::send($application->owner_email, "Upload your documents for {$application->business_name}", implode("\n\n", [
-            "Hi {$application->owner_first_name},",
-            "Your application for {$application->business_name} is signed. Upload your documents here when you have them (about 2 minutes):",
-            $url,
-            "This link works for {$days} days. Reply to this email if it has expired.",
-            'DPS Payments',
+        // Text: resources/views/emails/merchant/application-upload-link.blade.php
+        $sent = PortalMailer::send($application->owner_email, ...\App\Support\EmailTemplate::render('merchant.application-upload-link', [
+            'firstName' => $application->owner_first_name,
+            'businessName' => $application->business_name,
+            'link' => $url,
+            'days' => $days,
         ]));
         // [TODO] Also text the link once SMS is set up.
 
@@ -203,6 +248,29 @@ class ApplicationService
         }
 
         return $sent ? $url : null;
+    }
+
+    /**
+     * The application's upload link, for the "agreement signed" email and "Finish later".
+     * One link per application: an existing one is sent again, and each send gives it the
+     * full number of days again. A new one is made only when there is none yet.
+     */
+    public function uploadLinkFor(Application $application): string
+    {
+        $token = $application->upload_token ? $application->upload_token_encrypted : null;
+
+        // Only a token that still matches the stored hash is reused
+        if (!$token || !hash_equals((string) $application->upload_token, hash('sha256', $token))) {
+            $token = Str::random(40);
+        }
+
+        $application->update([
+            'upload_token' => hash('sha256', $token),
+            'upload_token_encrypted' => $token,
+            'upload_token_expires_at' => now()->addDays((int) config('merchant-application.upload_link_days')),
+        ]);
+
+        return route('apply.link', $token);
     }
 
     public static function findByUploadToken(string $token): ?Application
@@ -327,6 +395,7 @@ class ApplicationService
                 'submitted_at' => now(),
                 // The finish-later link is no longer needed
                 'upload_token' => null,
+                'upload_token_encrypted' => null,
                 'upload_token_expires_at' => null,
             ]);
 
@@ -354,7 +423,8 @@ class ApplicationService
 
         try {
             $checks['pipeline'] = $this->eligibility->pipeline(Str::lower($input['owner_email']), $input['owner_phone'], $ownContactId);
-        } catch (GhlException) {
+        } catch (\Throwable $e) {
+            Log::warning('Merchant application: pipeline check failed', ['error' => $e->getMessage()]);
             $checks['pipeline'] = ['ok' => false, 'message' => "We couldn't finish our checks just now. Please try again in a minute."];
         }
 

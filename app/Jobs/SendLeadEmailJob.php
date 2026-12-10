@@ -71,6 +71,7 @@ class SendLeadEmailJob implements ShouldQueue
             // The team replies straight to the affiliate; affiliates reply to the configured address
             $team ? ($lead->affiliate?->email ?: null) : ($settings['reply_to'] ?: null),
         );
+        $message->withDesign(\App\Support\EmailDesign::forLead($team, $values));
 
         $mailer = Mail::mailer('smtp');
         $team

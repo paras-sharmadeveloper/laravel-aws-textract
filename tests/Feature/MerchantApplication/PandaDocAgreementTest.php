@@ -1,0 +1,213 @@
+<?php
+
+namespace Tests\Feature\MerchantApplication;
+
+use App\Models\MerchantApplication\Application;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
+
+/** The agreement made in PandaDoc from the template, with Step 1 filled in. */
+class PandaDocAgreementTest extends ApplicationTestCase
+{
+    private const PD = 'https://api.pandadoc.com/public/v1';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Sleep::fake();
+        config([
+            'merchant-application.agreement_provider' => 'pandadoc',
+            'merchant-application.pandadoc.api_key' => 'test-pd-key',
+            'merchant-application.pandadoc.template_id' => 'tpl-pd',
+        ]);
+    }
+
+    /** Google + GHL as usual, and PandaDoc: create, then status (404 while it is being made), send, details. */
+    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc'): void
+    {
+        $this->fakeApis();
+        Http::fake([
+            self::PD . '/documents/pd-1/send' => Http::response(['id' => 'pd-1', 'status' => 'document.sent',
+                'recipients' => [['email' => 'sam@example.com', 'role' => 'Client', 'recipient_type' => 'signer', 'shared_link' => $link]]]),
+            self::PD . '/documents/pd-1/details' => Http::response(['recipients' => [['role' => 'Client', 'shared_link' => $link]]]),
+            self::PD . '/documents/pd-1' => Http::sequence(array_map(
+                fn($s) => $s === 404 ? Http::response([], 404) : Http::response(['id' => 'pd-1', 'status' => $s]),
+                $statuses
+            ))->whenEmpty(Http::response(['id' => 'pd-1', 'status' => end($statuses)])),
+            self::PD . '/documents' => Http::response(['id' => 'pd-1', 'status' => 'document.uploaded'], 201),
+        ]);
+    }
+
+    public function test_step_one_makes_the_document_filled_in_and_step_two_opens_with_the_signing_link(): void
+    {
+        $this->fakePandaDoc([404, 'document.draft']);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+
+        $this->assertSame('pandadoc', $application->agreement_provider);
+        $this->assertSame('pd-1', $application->ghl_document_id);
+        $this->assertSame('https://app.pandadoc.com/document/v2?token=abc', $application->ghl_sign_url);
+        $this->assertNull($application->ghl_error);
+
+        Http::assertSent(function (Request $r) {
+            if ($r->url() !== self::PD . '/documents' || $r->method() !== 'POST') {
+                return false;
+            }
+
+            return $r->header('Authorization')[0] === 'API-Key test-pd-key'
+                && $r['template_uuid'] === 'tpl-pd'
+                && $r['recipients'] === [['email' => 'sam@example.com', 'first_name' => 'Sam', 'last_name' => 'Lee', 'role' => 'Client']]
+                && $r['fields'] === [
+                    'Person.FirstName' => ['value' => 'Sam'],
+                    'Person.LastName' => ['value' => 'Lee'],
+                    'Person.Name' => ['value' => 'Sam Lee'],
+                    'Person.Email' => ['value' => 'sam@example.com'],
+                    'Organization.DBA' => ['value' => 'Bella Notte Trattoria'],
+                    'Organization.Address.House' => ['value' => '12'],
+                    'Organization.Address.Street' => ['value' => 'Court Street'],
+                    'Organization.Address.City' => ['value' => 'Brooklyn'],
+                    'Organization.Address.State' => ['value' => 'NY'],
+                    'Organization.Address.ZIP' => ['value' => '11201'],
+                    'Deal.Affiliate.Name' => ['value' => 'DPS Payments'],
+                ];
+        });
+        // Sent once, by PandaDoc's email too (not silent); GHL sends nothing
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents/pd-1/send' && $r['silent'] === false);
+        // No GHL contact and no GHL agreement: Step 1 is only saved here
+        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/proposals/templates/send') || str_contains($r->url(), '/contacts/upsert'));
+        $this->assertNull($application->ghl_contact_id);
+
+        $this->get(route('apply.show', $application))->assertOk()
+            ->assertSee('data-state="ready"', false)
+            ->assertSee('https://app.pandadoc.com/document/v2?token=abc', false);
+    }
+
+    public function test_completed_in_pandadoc_marks_the_application_signed(): void
+    {
+        Queue::fake();
+        $this->fakePandaDoc(['document.draft', 'document.completed']);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->assertFalse($application->isSigned());
+
+        // The page checks at most every 8 seconds
+        $this->travel(10)->seconds();
+        $this->getJson(route('apply.status', $application))->assertOk()->assertJson(['signed' => true]);
+        $this->assertSame('signed', $application->fresh()->status);
+    }
+
+    public function test_a_pandadoc_failure_shows_try_again(): void
+    {
+        $this->fakeApis();
+        Http::fake([self::PD . '/*' => Http::response(['detail' => 'bad'], 400)]);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+
+        $this->assertNull($application->ghl_document_id);
+        $this->assertNotNull($application->ghl_error);
+        $this->getJson(route('apply.status', $application))->assertJson(['agreement_sent' => false])
+            ->assertJsonPath('error', "We couldn't prepare your agreement just now. Please try again.");
+    }
+
+    public function test_the_scheduled_check_moves_signed_agreements_on(): void
+    {
+        Queue::fake();
+        $this->fakePandaDoc(['document.completed']);
+        $application = $this->signedApplication(['signed_at' => null, 'status' => 'step1_done', 'ghl_document_id' => 'pd-1',
+            'agreement_provider' => 'pandadoc', 'ghl_sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
+        // An old GHL agreement is not checked here
+        $this->signedApplication(['signed_at' => null, 'status' => 'step1_done', 'ghl_document_id' => 'doc-old']);
+
+        $this->artisan('merchant-application:check-agreements')->expectsOutput('Checked 1 agreement(s).')->assertSuccessful();
+
+        $this->assertTrue($application->fresh()->isSigned());
+    }
+
+    private function webhook(array $events, ?string $signature = null)
+    {
+        $body = json_encode($events);
+
+        return $this->call('POST', route('apply.pandadoc-webhook', ['signature' => $signature ?? hash_hmac('sha256', $body, 'pd-hook-key')]),
+            [], [], [], ['CONTENT_TYPE' => 'application/json'], $body);
+    }
+
+    public function test_the_webhook_marks_the_agreement_signed_and_emails_the_upload_link(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['merchant-application.pandadoc.webhook_key' => 'pd-hook-key']);
+        $this->fakePandaDoc(['document.completed']);
+        $application = $this->signedApplication(['signed_at' => null, 'status' => 'step1_done', 'ghl_document_id' => 'pd-1',
+            'agreement_provider' => 'pandadoc', 'ghl_sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
+        $events = [['event' => 'document_state_changed', 'data' => ['id' => 'pd-1', 'status' => 'document.completed']]];
+
+        // A wrong signature changes nothing
+        $this->webhook($events, 'wrong')->assertForbidden();
+        $this->assertFalse($application->fresh()->isSigned());
+
+        $this->webhook($events)->assertNoContent();
+        $this->assertTrue($application->fresh()->isSigned());
+
+        // The confirmation email carries a working link to upload the documents
+        $link = null;
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\MerchantApplication\ApplicationSignedMail::class, function ($mail) use (&$link) {
+            return (bool) preg_match('~\[Upload your documents\]\((http[^)]+)\)~', $mail->bodyText, $m) && ($link = $m[1]);
+        });
+        $token = basename(parse_url($link, PHP_URL_PATH));
+        $this->assertSame($application->id, \App\Services\MerchantApplication\ApplicationService::findByUploadToken($token)?->id);
+        $this->assertNull($application->fresh()->documents_method);
+    }
+
+    public function test_the_webhook_is_off_without_a_key(): void
+    {
+        $this->webhook([['data' => ['id' => 'pd-1']]], 'x')->assertNotFound();
+    }
+
+    public function test_the_owner_check_uses_pipedrive_and_blocks_an_open_deal(): void
+    {
+        $pd = 'https://acme.pipedrive.com/v1';
+        config(['affiliate-portal-pipedrive.enabled' => true, 'services.pipedrive.base_url' => $pd,
+            'services.pipedrive.api_key' => 'test-token', 'services.pipedrive.owner_id' => 7]);
+        $this->fakePandaDoc();
+        Http::fake([
+            $pd . '/organizations/search*' => Http::response(['data' => ['items' => []]]),
+            // Found by phone (+1 and 10 digits); a different number with the same digits elsewhere is ignored
+            $pd . '/persons/search*' => function (Request $r) {
+                parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+                return Http::response(['data' => ['items' => $q['fields'] === 'phone'
+                    ? [['item' => ['id' => 41, 'emails' => ['other@example.com'], 'phones' => ['+1 (646) 555-0199']]],
+                       ['item' => ['id' => 42, 'emails' => [], 'phones' => ['+44 7700 900199']]]]
+                    : []]]);
+            },
+            $pd . '/persons/41/deals*' => Http::response(['data' => [['id' => 900, 'status' => 'open']]]),
+        ]);
+
+        $this->post(route('apply.store'), $this->step1())
+            ->assertSessionHasErrors(['pipeline' => 'This business is already working with our sales team. Your account executive will follow up with you directly.']);
+        $this->assertSame(0, Application::count());
+        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), 'leadconnectorhq.com'));
+        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/persons/42/'));
+    }
+
+    public function test_one_upload_link_for_the_signed_email_and_finish_later(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $application = $this->signedApplication(['agreement_provider' => 'pandadoc', 'ghl_document_id' => 'pd-1']);
+        $service = app(\App\Services\MerchantApplication\ApplicationService::class);
+
+        $first = $service->uploadLinkFor($application);
+        $this->travel(3)->days();
+        $again = $service->sendUploadLink($application->fresh());
+
+        $this->assertSame($first, $again);
+        // Sending it again gives it the full days again
+        $this->assertTrue($application->fresh()->upload_token_expires_at->gt(now()->addDays(6)));
+        $this->get($first)->assertRedirect();
+        $this->assertStringNotContainsString(basename($first), json_encode($application->fresh()->toArray()));
+    }
+}

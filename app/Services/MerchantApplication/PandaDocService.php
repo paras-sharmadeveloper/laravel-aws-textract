@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Services\MerchantApplication;
+
+use App\Models\MerchantApplication\Application;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * The Merchant Program Application and Agreement in PandaDoc: a document is made from the
+ * template with Step 1 filled in, sent to the owner (role "Client"), and checked until signed.
+ */
+class PandaDocService
+{
+    public function configured(): bool
+    {
+        return filled(config('merchant-application.pandadoc.api_key'))
+            && filled(config('merchant-application.pandadoc.template_id'));
+    }
+
+    /** Make the document from the template, filled from Step 1. Returns the document id. */
+    public function createAgreement(Application $application): string
+    {
+        $response = $this->send(fn() => $this->client()->post('/documents', [
+            'name' => "Merchant Program Application and Agreement - {$application->business_name}",
+            'template_uuid' => config('merchant-application.pandadoc.template_id'),
+            'recipients' => [[
+                'email' => $application->owner_email,
+                'first_name' => $application->owner_first_name,
+                'last_name' => $application->owner_last_name,
+                'role' => config('merchant-application.pandadoc.signer_role'),
+            ]],
+            'fields' => $this->fields($application),
+            'metadata' => ['application_id' => (string) $application->public_id],
+        ]), 'agreement create');
+
+        $id = $response->json('id');
+
+        if (!$id) {
+            throw new PandaDocException('PandaDoc did not return a document id.');
+        }
+
+        return (string) $id;
+    }
+
+    /**
+     * The agreement's state: ['found', 'signed', 'status', 'sign_url', 'failed'].
+     * A new document is a draft after a few seconds; it is sent from here then (PandaDoc also
+     * emails it to the owner), and the send answer carries the owner's signing link.
+     */
+    public function agreementStatus(string $documentId, ?string $signUrl = null): array
+    {
+        $response = $this->client()->get("/documents/{$documentId}");
+
+        // Just made: PandaDoc answers 404 until the document is ready
+        if ($response->status() === 404) {
+            return $this->state(false, null, $signUrl);
+        }
+
+        $status = (string) $this->checked($response, 'agreement status')->json('status');
+
+        if ($status === 'document.draft') {
+            $sent = $this->send(fn() => $this->client()->post("/documents/{$documentId}/send", ['silent' => false]), 'agreement send');
+            $status = (string) ($sent->json('status') ?: 'document.sent');
+            $signUrl = $this->signerLink($sent->json('recipients') ?? []) ?? $signUrl;
+        } elseif (!$signUrl && in_array($status, ['document.sent', 'document.viewed'], true)) {
+            $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
+            $signUrl = $this->signerLink($details->json('recipients') ?? []);
+        }
+
+        return $this->state(true, $status, $signUrl);
+    }
+
+    /**
+     * The template's fields filled from Step 1, by PandaDoc field name. Only what the
+     * application holds is sent; the rest stays empty in the document.
+     */
+    public function fields(Application $application): array
+    {
+        [$house, $street] = $this->splitStreet((string) $application->street);
+
+        $values = [
+            'Person.FirstName' => $application->owner_first_name,
+            'Person.LastName' => $application->owner_last_name,
+            'Person.Name' => trim("{$application->owner_first_name} {$application->owner_last_name}"),
+            'Person.Email' => $application->owner_email,
+            'Organization.DBA' => $application->business_name,
+            'Organization.Address.House' => $house,
+            'Organization.Address.Street' => $street,
+            'Organization.Address.City' => $application->city,
+            'Organization.Address.State' => $application->state,
+            'Organization.Address.ZIP' => $application->postal_code,
+            'Deal.Affiliate.Name' => $application->affiliate?->name ?? 'DPS Payments',
+        ];
+
+        return collect($values)
+            ->filter(fn($value) => $value !== null && $value !== '')
+            ->map(fn($value) => ['value' => (string) $value])
+            ->all();
+    }
+
+    /** "12 Court Street" → ['12', 'Court Street']; without a number the whole street is the street. */
+    private function splitStreet(string $street): array
+    {
+        return preg_match('/^(\d[\w\-\/]*)\s+(.+)$/u', trim($street), $m)
+            ? [$m[1], $m[2]]
+            : [null, trim($street) ?: null];
+    }
+
+    private function signerLink(array $recipients): ?string
+    {
+        $role = config('merchant-application.pandadoc.signer_role');
+        $signer = collect($recipients)->first(fn($r) => ($r['role'] ?? null) === $role || ($r['recipient_type'] ?? null) === 'signer')
+            ?? ($recipients[0] ?? []);
+
+        return $signer['shared_link'] ?? null;
+    }
+
+    private function state(bool $found, ?string $status, ?string $signUrl): array
+    {
+        return [
+            'found' => $found,
+            'signed' => $status === 'document.completed',
+            'status' => $status,
+            'sign_url' => $signUrl,
+            // The document could not be made: a new one is needed
+            'failed' => $status === 'document.error',
+        ];
+    }
+
+    private function send(callable $call, string $what): Response
+    {
+        if (!$this->configured()) {
+            throw new PandaDocException('PandaDoc is not connected.');
+        }
+
+        try {
+            $response = $call();
+        } catch (\Throwable $e) {
+            Log::warning("PandaDoc {$what} failed", ['error' => $e->getMessage()]);
+
+            throw new PandaDocException("PandaDoc {$what} failed.", previous: $e);
+        }
+
+        return $this->checked($response, $what);
+    }
+
+    private function checked(Response $response, string $what): Response
+    {
+        if (!$response->successful()) {
+            Log::warning("PandaDoc {$what} failed", ['status' => $response->status(), 'body' => mb_substr($response->body(), 0, 1000)]);
+
+            throw new PandaDocException("PandaDoc {$what} failed ({$response->status()}).");
+        }
+
+        return $response;
+    }
+
+    private function client(): PendingRequest
+    {
+        if (!$this->configured()) {
+            throw new PandaDocException('PandaDoc is not connected.');
+        }
+
+        return Http::baseUrl(config('merchant-application.pandadoc.base_url'))
+            ->withHeaders(['Authorization' => 'API-Key ' . config('merchant-application.pandadoc.api_key'), 'Accept' => 'application/json'])
+            ->timeout(15);
+    }
+}

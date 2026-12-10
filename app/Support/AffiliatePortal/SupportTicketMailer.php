@@ -24,29 +24,15 @@ class SupportTicketMailer
             return false;
         }
 
-        $lines = [
-            'New support request from the Affiliate Portal.',
-            implode("\n", array_filter([
-                'Affiliate: ' . $affiliate?->name,
-                'Email: ' . ($affiliate?->email ?: 'not on file'),
-                $affiliate?->phone ? 'Phone: ' . $affiliate->phone : null,
-                'Username: ' . $account->username,
-            ])),
-            implode("\n", array_filter([
-                'Category: ' . $ticket->category,
-                $ticket->deal ? 'Related deal: ' . $ticket->deal->business_name . ' (#' . $ticket->deal->id . ')' : null,
-                $ticket->attachment_name ? 'Screenshot: ' . $ticket->attachment_name . ' (attached)' : null,
-                'Ticket: #' . $ticket->id,
-            ])),
-            "Message:\n" . $ticket->message,
-        ];
+        // Text: resources/views/emails/admin/support-request.blade.php
+        [$subject, $body] = \App\Support\EmailTemplate::render('admin.support-request', [
+            'ticket' => $ticket,
+            'account' => $account,
+            'affiliate' => $affiliate,
+        ]);
 
         try {
-            $mail = new LeadSubmittedMail(
-                'Support request: ' . $ticket->category . ' · ' . ($affiliate?->name ?: $account->username),
-                implode("\n\n", $lines),
-                $affiliate?->email ?: null,
-            );
+            $mail = new LeadSubmittedMail($subject, $body, $affiliate?->email ?: null);
 
             if ($ticket->attachment_path) {
                 $mail->attachFromStorageDisk($ticket->attachment_disk, $ticket->attachment_path, $ticket->attachment_name);

@@ -19,6 +19,16 @@ class LeadSubmittedMail extends Mailable
         public ?string $replyToAddress = null,
     ) {}
 
+    /** Header label, heading and inbox preview set by the sender (the text's own marks win) */
+    public array $designExtras = [];
+
+    public function withDesign(array $extras): static
+    {
+        $this->designExtras = $extras;
+
+        return $this;
+    }
+
     public function envelope(): Envelope
     {
         return new Envelope(
@@ -29,16 +39,16 @@ class LeadSubmittedMail extends Mailable
 
     public function content(): Content
     {
-        // Blank lines split paragraphs; single line breaks are kept inside them
-        $paragraphs = array_values(array_filter(
-            preg_split("/\R\s*\R/", trim(str_replace("\r\n", "\n", $this->bodyText))),
-            fn($p) => trim($p) !== ''
-        ));
+        // The client's email design; the text's marks (headings, boxes, buttons) are read by EmailDesign
+        $design = \App\Support\EmailDesign::parse($this->bodyText);
+        foreach ($this->designExtras as $key => $value) {
+            $design[$key] ??= $value;
+        }
 
         return new Content(
-            view: 'emails.lead-submitted',
-            text: 'emails.lead-submitted-text',
-            with: ['paragraphs' => $paragraphs],
+            view: 'emails.layout.html',
+            text: 'emails.layout.text',
+            with: ['design' => $design, 'plainText' => \App\Support\EmailDesign::text($design)],
         );
     }
 }

@@ -44,14 +44,16 @@ class Application extends Model
         'owner_phone', 'ghl_contact_id', 'ghl_contact_created', 'ghl_document_id', 'ghl_sign_url',
         'agreement_sent_at', 'agreement_checked_at', 'signed_at', 'ghl_error', 'documents_method',
         'upload_token', 'upload_token_expires_at', 'upload_link_sent_at', 'lead_id', 'submitted_at',
+        'agreement_provider', 'upload_token_encrypted',
     ];
 
-    protected $hidden = ['upload_token'];
+    protected $hidden = ['upload_token', 'upload_token_encrypted'];
 
     protected function casts(): array
     {
         return [
             'google_types' => 'array',
+            'upload_token_encrypted' => 'encrypted',
             'google_rating' => 'float',
             'new_location' => 'boolean',
             'ghl_contact_created' => 'boolean',

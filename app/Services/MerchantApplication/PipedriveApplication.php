@@ -47,14 +47,119 @@ class PipedriveApplication
             ->filter()->map(fn($line) => $this->street((string) $line))
             ->filter(fn($s) => $s['number'] && $s['name'])->unique('name')->values()->all();
 
-        if (!$this->configured() || !$streets) {
+        $name = $this->businessName((string) ($place['name'] ?? ''));
+
+        if (!$this->configured() || (!$streets && $name === '')) {
             return $ok;
         }
 
-        $key = 'apply-pipedrive-existing:' . md5(json_encode([$streets, $place['postal_code'] ?? null, $place['city'] ?? null]));
-        $exists = Cache::remember($key, now()->addMinutes(5), fn() => $this->addressHasDeal($streets, $place) ? 1 : 0);
+        // Already in Pipedrive: a deal at this address, or at an organization with this business name
+        $key = 'apply-pipedrive-existing:' . md5(json_encode([$streets, $name, $place['postal_code'] ?? null, $place['city'] ?? null]));
+        $exists = Cache::remember($key, now()->addMinutes(5), fn() => ($streets && $this->addressHasDeal($streets, $place))
+            || ($name !== '' && $this->nameHasDeal($name, $place)) ? 1 : 0);
 
         return $exists ? ['ok' => false, 'message' => config('merchant-application.pipedrive.existing_message')] : $ok;
+    }
+
+    /**
+     * An organization with the same business name that has a deal. When the organization has an
+     * address it must be in the same ZIP (or city), so a business of the same name elsewhere
+     * does not block.
+     */
+    private function nameHasDeal(string $name, array $place): bool
+    {
+        [$data] = $this->api->page('/organizations/search', ['term' => $name, 'fields' => 'name', 'limit' => 50]);
+
+        foreach ($data['items'] ?? [] as $item) {
+            $org = $item['item'] ?? [];
+
+            if (!isset($org['id']) || $this->businessName((string) ($org['name'] ?? '')) !== $name
+                || !$this->samePlace((string) ($org['address'] ?? ''), $place)) {
+                continue;
+            }
+
+            if (!empty($this->api->get("/organizations/{$org['id']}/deals", ['status' => 'all_not_deleted', 'limit' => 1]))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** "The Bella Notte, LLC" → "bella notte": case, punctuation, "the" and company endings ignored. */
+    private function businessName(string $name): string
+    {
+        $words = preg_split('/\s+/', trim(preg_replace('/[^a-z0-9\s]/', ' ', Str::lower(str_replace('&', ' and ', $name))))) ?: [];
+        $words = array_values(array_filter($words, fn($w) => $w !== ''));
+
+        if (($words[0] ?? null) === 'the') {
+            array_shift($words);
+        }
+        while ($words && in_array(end($words), ['llc', 'inc', 'corp', 'co', 'ltd', 'llp'], true)) {
+            array_pop($words);
+        }
+
+        return implode(' ', $words);
+    }
+
+    /** An address with no ZIP or city to compare is taken as the same place. */
+    private function samePlace(string $address, array $place): bool
+    {
+        if (trim($address) === '') {
+            return true;
+        }
+
+        $zip = substr((string) ($place['postal_code'] ?? ''), 0, 5);
+        if ($zip !== '' && preg_match('/\b(\d{5})(?:-\d{4})?\b/', $address, $m)) {
+            return $m[1] === $zip;
+        }
+
+        $city = Str::lower(trim((string) ($place['city'] ?? '')));
+
+        return $city === '' || Str::contains(Str::lower($address), $city);
+    }
+
+    /**
+     * True when a Pipedrive person with this email or phone has a deal (open, won or lost):
+     * the owner is already in the pipeline. Throws when Pipedrive cannot be searched.
+     */
+    public function ownerHasDeal(string $email, string $phone): bool
+    {
+        if (!$this->configured()) {
+            return false;
+        }
+
+        $digits = substr(preg_replace('/\D/', '', $phone), -10);
+        $searches = [['term' => $email, 'fields' => 'email', 'exact_match' => true]];
+        if (strlen($digits) === 10) {
+            // Deals pushed from here store the phone as +1XXXXXXXXXX; others may hold just the digits
+            $searches[] = ['term' => '+1' . $digits, 'fields' => 'phone'];
+            $searches[] = ['term' => $digits, 'fields' => 'phone'];
+        }
+
+        $people = [];
+        foreach ($searches as $query) {
+            [$data] = $this->api->page('/persons/search', $query + ['limit' => 50]);
+
+            foreach ($data['items'] ?? [] as $item) {
+                $person = $item['item'] ?? [];
+                $emails = array_map('strtolower', (array) ($person['emails'] ?? []));
+                $phones = array_map(fn($p) => substr(preg_replace('/\D/', '', (string) $p), -10), (array) ($person['phones'] ?? []));
+
+                // Only a real match: the same email, or the same 10 phone digits
+                if (isset($person['id']) && (in_array(strtolower($email), $emails, true) || ($digits && in_array($digits, $phones, true)))) {
+                    $people[$person['id']] = true;
+                }
+            }
+        }
+
+        foreach (array_keys($people) as $personId) {
+            if (!empty($this->api->get("/persons/{$personId}/deals", ['status' => 'all_not_deleted', 'limit' => 1]))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function addressHasDeal(array $streets, array $place): bool

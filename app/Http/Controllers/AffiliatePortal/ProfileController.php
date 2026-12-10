@@ -45,11 +45,10 @@ class ProfileController extends PortalController
 
         $account->update(['pending_email' => $data['email']]);
 
-        $sent = PortalMailer::send($data['email'], 'Confirm your new email for the DPS Affiliate Portal', implode("\n\n", [
-            'Hi ' . $account->firstName() . ',',
-            'Open this link to use this address for your DPS affiliate account. It works for 24 hours.',
-            URL::temporarySignedRoute('portal.profile.email.confirm', now()->addDay(), ['account' => $account->id, 'email' => $data['email']]),
-            'DPS Payments',
+        // Text: resources/views/emails/affiliate/confirm-email.blade.php
+        $sent = PortalMailer::send($data['email'], ...\App\Support\EmailTemplate::render('affiliate.confirm-email', [
+            'firstName' => $account->firstName(),
+            'link' => URL::temporarySignedRoute('portal.profile.email.confirm', now()->addDay(), ['account' => $account->id, 'email' => $data['email']]),
         ]));
 
         return back()->with($sent ? 'success' : 'error', $sent

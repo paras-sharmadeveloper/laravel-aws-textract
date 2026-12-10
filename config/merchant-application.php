@@ -46,6 +46,22 @@ return [
     // "Finish later" upload link
     'upload_link_days' => 7,
 
+    // Where the agreement is sent from: 'pandadoc' or 'ghl' (GHL Documents & Contracts, as before)
+    'agreement_provider' => env('AGREEMENT_PROVIDER', 'pandadoc'),
+
+    // PandaDoc: the Merchant Program Application and Agreement, made from a template with Step 1 filled in
+    'pandadoc' => [
+        'base_url' => env('PANDADOC_BASE_URL', 'https://api.pandadoc.com/public/v1'),
+        'api_key' => env('PANDADOC_API_KEY'),
+        'template_id' => env('PANDADOC_TEMPLATE_ID', '9i5vpM3Czst3WorTwxTVDQ'),
+        // Template role the owner signs as
+        'signer_role' => env('PANDADOC_SIGNER_ROLE', 'Client'),
+        // Shared key of the webhook (Developer Dashboard → Webhooks), for /webhooks/pandadoc
+        'webhook_key' => env('PANDADOC_WEBHOOK_KEY'),
+        // Seconds Step 1 waits for PandaDoc to finish the document, so Step 2 opens with the link
+        'wait_seconds' => 6,
+    ],
+
     // GoHighLevel: contact, pipeline check and the agreement (Documents & Contracts)
     'ghl' => [
         'base_url' => env('GHL_BASE_URL', 'https://services.leadconnectorhq.com'),
