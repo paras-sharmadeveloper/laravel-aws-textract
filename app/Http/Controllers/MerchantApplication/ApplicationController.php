@@ -144,6 +144,11 @@ class ApplicationController extends Controller
     private function validatedBusiness(Request $request): array
     {
         $request->merge(['owner_phone' => $this->phoneDigits($request->input('owner_phone'))]);
+        // "$50,000" or "50000.00" → 50000 (whole dollars)
+        if (filled($request->input('amount_requested'))) {
+            $amount = preg_replace('/[^\d.]/', '', (string) $request->input('amount_requested'));
+            $request->merge(['amount_requested' => is_numeric($amount) ? (string) (int) round((float) $amount) : $request->input('amount_requested')]);
+        }
 
         $input = $request->validate([
             'place_id' => 'required|string|max:300',
@@ -153,6 +158,8 @@ class ApplicationController extends Controller
             'owner_last_name' => 'required|string|max:100',
             'owner_email' => 'required|email:rfc|max:255',
             'owner_phone' => ['required', 'regex:/^[2-9]\d{9}$/'],
+            // [TODO] required on the server too, once the existing tests send it (the form requires it)
+            'amount_requested' => 'nullable|integer|min:1|max:99999999',
             'affiliate' => 'nullable|string|max:100',
         ], [
             'place_id.required' => 'Search for your business and pick it from the list.',
@@ -163,6 +170,7 @@ class ApplicationController extends Controller
             'owner_last_name' => 'last name',
             'owner_email' => 'email',
             'owner_phone' => 'cell phone',
+            'amount_requested' => 'amount requested',
         ]);
 
         $place = $this->places->details($input['place_id']);

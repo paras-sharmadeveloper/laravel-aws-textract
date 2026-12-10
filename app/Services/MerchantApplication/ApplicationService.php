@@ -57,6 +57,7 @@ class ApplicationService
             'owner_last_name' => $input['owner_last_name'],
             'owner_email' => Str::lower($input['owner_email']),
             'owner_phone' => $input['owner_phone'],
+            'amount_requested' => $input['amount_requested'] ?? null,
             'status' => 'step1_done',
         ];
 

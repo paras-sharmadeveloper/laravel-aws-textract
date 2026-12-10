@@ -124,6 +124,11 @@ class PandaDocService
             'Deal.Affiliate.Name' => $application->affiliate?->name ?? 'DPS Payments',
         ];
 
+        // Amount requested: the template field named in config (PANDADOC_AMOUNT_FIELD)
+        if ($field = config('merchant-application.pandadoc.amount_field')) {
+            $values[$field] = $application->amount_requested ? '$' . number_format($application->amount_requested) : null;
+        }
+
         return collect($values)
             ->filter(fn($value) => $value !== null && $value !== '')
             ->map(fn($value) => ['value' => (string) $value])
