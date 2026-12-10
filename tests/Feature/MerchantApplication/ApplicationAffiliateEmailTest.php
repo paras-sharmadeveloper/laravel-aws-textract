@@ -33,10 +33,10 @@ class ApplicationAffiliateEmailTest extends ApplicationTestCase
 
         Mail::assertSent(LeadSubmittedMail::class, 1);
         Mail::assertSent(LeadSubmittedMail::class, fn(LeadSubmittedMail $m) => $m->hasTo('jane@example.com')
-            && $m->subjectLine === 'New Submission Received: Bella Notte Trattoria'
+            && $m->subjectLine === 'New Referral Received: Bella Notte Trattoria'
             && str_contains($m->bodyText, 'Hi Jane,')
             && str_contains($m->bodyText, "Merchant: Sam Lee\nBusiness: Bella Notte Trattoria\nLocations: 1")
-            && $m->designExtras['eyebrow'] === 'NEW SUBMISSION');
+            && $m->designExtras['eyebrow'] === 'NEW REFERRAL');
         $this->assertNotNull(Application::sole()->affiliate_notified_at);
     }
 

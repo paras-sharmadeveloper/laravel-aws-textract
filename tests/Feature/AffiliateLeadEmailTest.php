@@ -303,7 +303,7 @@ class AffiliateLeadEmailTest extends TestCase
         Mail::assertSent(LeadSubmittedMail::class, function (LeadSubmittedMail $mail) use ($lead) {
             return $mail->hasTo('owner@example.com') && $mail->hasTo('sales@example.com') && !$mail->hasTo('jhon@example.com')
                 && $mail->hasReplyTo('jhon@example.com')
-                && $mail->subjectLine === 'New Submission: Jane Bakery (3 locations) via Jhon Rocha'
+                && $mail->subjectLine === 'New Referral: Jane Bakery (3 locations) via Jhon Rocha'
                 && str_contains($mail->bodyText, "AFFILIATE\nName: Jhon Rocha\nEmail: jhon@example.com")
                 && str_contains($mail->bodyText, "Cell: +1 (646) 555-0100\nEmail: jane@example.com\nLocations: 3\nNew location: Yes")
                 && str_contains($mail->bodyText, 'View submission and files: ' . route('admin.leads.show', $lead));
@@ -321,7 +321,7 @@ class AffiliateLeadEmailTest extends TestCase
 
         (new SendLeadEmailJob($lead->id, SendLeadEmailJob::TEAM))->handle();
 
-        Mail::assertSent(LeadSubmittedMail::class, fn($mail) => $mail->subjectLine === 'New Submission: Jane Bakery (1 locations) via Direct'
+        Mail::assertSent(LeadSubmittedMail::class, fn($mail) => $mail->subjectLine === 'New Referral: Jane Bakery (1 locations) via Direct'
             && str_contains($mail->bodyText, "Name: Direct\nEmail: None (direct submission)")
             && str_contains($mail->bodyText, 'New location: No'));
 
@@ -360,6 +360,6 @@ class AffiliateLeadEmailTest extends TestCase
         $this->actingAs($this->admin())->post('/admin/integrations/email/send-test', ['to' => 'me@example.com', 'template' => 'team'])
             ->assertSessionHas('success');
 
-        Mail::assertSent(LeadSubmittedMail::class, fn($mail) => str_starts_with($mail->subjectLine, '[Test] New Submission: Sample Coffee Co. (2 locations) via Sample Affiliate'));
+        Mail::assertSent(LeadSubmittedMail::class, fn($mail) => str_starts_with($mail->subjectLine, '[Test] New Referral: Sample Coffee Co. (2 locations) via Sample Affiliate'));
     }
 }
