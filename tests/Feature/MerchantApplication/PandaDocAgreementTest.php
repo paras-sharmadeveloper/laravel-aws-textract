@@ -237,6 +237,7 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
     public function test_without_a_configured_sender_the_key_owner_sends_it(): void
     {
+        config(['merchant-application.pandadoc.sender_email' => null]);
         $this->fakePandaDoc([404, 'document.draft']);
 
         $this->post(route('apply.store'), $this->step1())->assertRedirect();
@@ -435,9 +436,40 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
         $this->webhook([['event' => 'document_state_changed', 'data' => ['id' => 'pd-1']]])->assertNoContent();
 
-        // Signed and on to the documents step, but no email
+        // Signed and on to the documents step; no signed email (no PDF), only the upload link
         $this->assertTrue($application->fresh()->isSigned());
-        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        \Illuminate\Support\Facades\Mail::assertNotSent(\App\Mail\MerchantApplication\ApplicationSignedMail::class);
         Http::assertNotSent(fn(Request $r) => str_ends_with($r->url(), '/download'));
+    }
+
+    public function test_the_owner_gets_the_upload_link_by_email_as_soon_as_they_sign(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['merchant-application.signed_email' => false, 'merchant-application.pandadoc.webhook_key' => 'pd-hook-key']);
+        $this->fakePandaDoc(['document.viewed'], recipients: [
+            ['role' => 'Admin', 'has_completed' => false],
+            ['role' => 'Client', 'has_completed' => true, 'shared_link' => 'https://app.pandadoc.com/document/v2?token=abc'],
+        ]);
+        $application = $this->signedApplication(['signed_at' => null, 'status' => 'step1_done', 'ghl_document_id' => 'pd-1',
+            'agreement_provider' => 'pandadoc', 'ghl_sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
+
+        // PandaDoc: the owner (Client) signed
+        $this->webhook([['event' => 'recipient_completed', 'data' => ['id' => 'pd-1']]])->assertNoContent();
+
+        $link = null;
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\LeadSubmittedMail::class, function ($mail) use (&$link) {
+            return $mail->hasTo('sam@example.com') && $mail->subjectLine === 'Upload your documents for Bella Notte Trattoria'
+                && preg_match('~\[Upload your documents\]\((http[^)]+)\)~', $mail->bodyText, $m) && ($link = $m[1]);
+        });
+        $fresh = $application->fresh();
+        $this->assertNotNull($fresh->upload_link_sent_at);
+        // The merchant still chooses on the page: the link does not switch them to "later"
+        $this->assertNull($fresh->documents_method);
+        // The same link as "Finish later" would send, and it opens the application
+        $this->assertSame($link, app(\App\Services\MerchantApplication\ApplicationService::class)->uploadLinkFor($fresh));
+
+        // Once only
+        (new \App\Jobs\MerchantApplication\SendUploadLinkAfterSigning($application->id))->handle(app(\App\Services\MerchantApplication\ApplicationService::class));
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\LeadSubmittedMail::class, 1);
     }
 }

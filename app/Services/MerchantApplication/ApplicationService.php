@@ -225,6 +225,9 @@ class ApplicationService
             try {
                 if (config('merchant-application.signed_email')) {
                     \App\Jobs\MerchantApplication\SendSignedConfirmation::dispatch($application->id);
+                } else {
+                    // No signed email (it carries the link): the upload link goes by itself, right away
+                    \App\Jobs\MerchantApplication\SendUploadLinkAfterSigning::dispatch($application->id);
                 }
             } catch (\Throwable $e) {
                 report($e);
