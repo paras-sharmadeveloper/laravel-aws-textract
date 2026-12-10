@@ -13,7 +13,7 @@ Thank you for signing the Merchant Program Application and Agreement for **{{ $b
 @endif
 
 NEXT STEP
-Upload the owner's ID and the last 3 months of bank and processing statements on your application page, so we can review your funding.
+Upload your documents, so we can review your funding.
 @if ($link ?? null)
 
 [Upload your documents]({{ $link }})
