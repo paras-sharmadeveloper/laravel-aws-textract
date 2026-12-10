@@ -25,11 +25,11 @@ class PandaDocAgreementTest extends ApplicationTestCase
     }
 
     /** Google + GHL as usual, and PandaDoc: create, then status (404 while it is being made), send, details. */
-    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc'): void
+    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc', $send = null): void
     {
         $this->fakeApis();
         Http::fake([
-            self::PD . '/documents/pd-1/send' => Http::response(['id' => 'pd-1', 'status' => 'document.sent',
+            self::PD . '/documents/pd-1/send' => $send ?? Http::response(['id' => 'pd-1', 'status' => 'document.sent',
                 'recipients' => [['email' => 'sam@example.com', 'role' => 'Client', 'recipient_type' => 'signer', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1/details' => Http::response(['recipients' => [['role' => 'Client', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1' => Http::sequence(array_map(
@@ -66,6 +66,7 @@ class PandaDocAgreementTest extends ApplicationTestCase
                     'Person.Name' => ['value' => 'Sam Lee'],
                     'Person.Email' => ['value' => 'sam@example.com'],
                     'Organization.DBA' => ['value' => 'Bella Notte Trattoria'],
+                    'Organization.Business_Phone' => ['value' => '+1 (646) 555-0199'],
                     'Organization.Address.House' => ['value' => '12'],
                     'Organization.Address.Street' => ['value' => 'Court Street'],
                     'Organization.Address.City' => ['value' => 'Brooklyn'],
@@ -164,6 +165,7 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
     public function test_the_webhook_is_off_without_a_key(): void
     {
+        config(['merchant-application.pandadoc.webhook_key' => null]);
         $this->webhook([['data' => ['id' => 'pd-1']]], 'x')->assertNotFound();
     }
 
@@ -209,5 +211,24 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->assertTrue($application->fresh()->upload_token_expires_at->gt(now()->addDays(6)));
         $this->get($first)->assertRedirect();
         $this->assertStringNotContainsString(basename($first), json_encode($application->fresh()->toArray()));
+    }
+
+    public function test_a_refused_send_shows_the_error_and_try_again_sends_it(): void
+    {
+        // Sandbox: PandaDoc refuses a recipient outside the sender's email domain, then sends on "Try again"
+        $this->fakePandaDoc(['document.draft'], send: Http::sequence()
+            ->push(['type' => 'request_error', 'detail' => 'Recipient domain not allowed'], 403)
+            ->push(['id' => 'pd-1', 'status' => 'document.sent', 'recipients' => [['role' => 'Client', 'shared_link' => 'https://app.pandadoc.com/document/v2?token=abc']]]));
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+
+        $this->assertNotNull($application->ghl_error);
+        $this->assertNull($application->ghl_sign_url);
+        // Refused once: Step 1 stops waiting instead of asking again
+        $this->assertCount(1, Http::recorded(fn(Request $r) => str_ends_with($r->url(), '/send')));
+        $this->get(route('apply.show', $application))->assertSee('data-state="error"', false);
+
+        $this->postJson(route('apply.agreement', $application))->assertJson(['error' => null, 'sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
     }
 }
