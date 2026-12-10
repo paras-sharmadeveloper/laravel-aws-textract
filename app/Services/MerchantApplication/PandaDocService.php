@@ -97,6 +97,8 @@ class PandaDocService
             'Person.Name' => trim("{$application->owner_first_name} {$application->owner_last_name}"),
             'Person.Email' => $application->owner_email,
             'Organization.DBA' => $application->business_name,
+            // The template's only phone field: the owner's cell from Step 1
+            'Organization.Business_Phone' => $application->owner_phone ? \App\Support\Phone::display($application->owner_phone) : null,
             'Organization.Address.House' => $house,
             'Organization.Address.Street' => $street,
             'Organization.Address.City' => $application->city,
