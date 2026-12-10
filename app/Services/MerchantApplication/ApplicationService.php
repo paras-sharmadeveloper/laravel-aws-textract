@@ -221,8 +221,11 @@ class ApplicationService
             \App\Jobs\MerchantApplication\PushApplicationToPipedrive::dispatchFor($application);
             // And the applicant gets the confirmation email with the PDF copy. A mail problem never
             // undoes the signature: it is logged, and the queue retries the email by itself
+            // (switched off by config merchant-application.signed_email)
             try {
-                \App\Jobs\MerchantApplication\SendSignedConfirmation::dispatch($application->id);
+                if (config('merchant-application.signed_email')) {
+                    \App\Jobs\MerchantApplication\SendSignedConfirmation::dispatch($application->id);
+                }
             } catch (\Throwable $e) {
                 report($e);
             }
