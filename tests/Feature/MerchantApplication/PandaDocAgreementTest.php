@@ -400,4 +400,20 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $application->update(['city' => null, 'address' => '8200 N Sarival Ave, Waddell, AZ 85355, USA']);
         $this->assertSame(['value' => 'Waddell'], app(\App\Services\MerchantApplication\PandaDocService::class)->fields($application->fresh())['Organization.Address.City']);
     }
+
+    public function test_the_signed_email_is_off_by_default(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['merchant-application.signed_email' => false, 'merchant-application.pandadoc.webhook_key' => 'pd-hook-key']);
+        $this->fakePandaDoc(['document.completed']);
+        $application = $this->signedApplication(['signed_at' => null, 'status' => 'step1_done', 'ghl_document_id' => 'pd-1',
+            'agreement_provider' => 'pandadoc', 'ghl_sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
+
+        $this->webhook([['event' => 'document_state_changed', 'data' => ['id' => 'pd-1']]])->assertNoContent();
+
+        // Signed and on to the documents step, but no email
+        $this->assertTrue($application->fresh()->isSigned());
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        Http::assertNotSent(fn(Request $r) => str_ends_with($r->url(), '/download'));
+    }
 }

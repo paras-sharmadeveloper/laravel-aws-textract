@@ -40,6 +40,9 @@ return [
     // Version of the Merchant Program Terms the agreement is signed against
     'agreement_version' => '2026.12',
 
+    // The "agreement signed" email to the owner (signed PDF attached, upload link). Off for now.
+    'signed_email' => (bool) env('MERCHANT_SIGNED_EMAIL', false),
+
     // Dates on the application pages
     'timezone' => 'America/New_York',
 

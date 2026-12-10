@@ -29,6 +29,7 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="AFFILIATE_PORTAL_PIPEDRIVE_SYNC" value="false"/>
         <env name="AGREEMENT_PROVIDER" value="ghl"/>
+        <env name="MERCHANT_SIGNED_EMAIL" value="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
