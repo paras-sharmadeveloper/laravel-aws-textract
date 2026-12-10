@@ -48,6 +48,9 @@ class SendSignedConfirmation implements ShouldQueue
             [$subject, $body] = \App\Support\EmailTemplate::render('merchant.agreement-signed', [
                 'firstName' => $application->owner_first_name,
                 'businessName' => $application->business_name,
+                // The link to upload the documents, unless they are in already
+                'link' => $application->submitted_at ? null : app(\App\Services\MerchantApplication\ApplicationService::class)->uploadLinkFor($application),
+                'days' => (int) config('merchant-application.upload_link_days'),
             ]);
 
             $mailer->to($application->owner_email)->send(new ApplicationSignedMail(

@@ -83,6 +83,11 @@ class ApplicationService
         }
 
         try {
+            // PandaDoc: Step 1 is saved here and the document is made from it; no GHL contact
+            if (config('merchant-application.agreement_provider') === 'pandadoc' || $application->agreement_provider === 'pandadoc') {
+                return $this->preparePandaDocAgreement($application);
+            }
+
             $contact = $this->ghl->upsertContact([
                 'first_name' => $application->owner_first_name,
                 'last_name' => $application->owner_last_name,
@@ -110,13 +115,34 @@ class ApplicationService
             ]);
 
             if (!$application->ghl_document_id) {
-                // PandaDoc (or GHL, by config): the agreement filled in from Step 1
-                $provider = config('merchant-application.agreement_provider') === 'pandadoc' ? 'pandadoc' : 'ghl';
                 $application->update([
-                    'ghl_document_id' => $provider === 'pandadoc'
-                        ? $this->pandadoc->createAgreement($application)
-                        : $this->ghl->sendAgreement($contact['id']),
-                    'agreement_provider' => $provider,
+                    'ghl_document_id' => $this->ghl->sendAgreement($contact['id']),
+                    'agreement_provider' => 'ghl',
+                    'agreement_sent_at' => now(),
+                ]);
+            }
+
+            $application->update(['ghl_error' => null]);
+            $this->refreshSignature($application, force: true);
+        } catch (GhlException $e) {
+            $application->update(['ghl_error' => $e->getMessage()]);
+        }
+
+        return $application;
+    }
+
+    /**
+     * PandaDoc: make the document from the template with Step 1 filled in. PandaDoc sends it
+     * (with its own email to the owner) once it is ready, a few seconds later: Step 1 waits for
+     * that, so Step 2 opens with the signing link. Failures are saved like GHL's.
+     */
+    private function preparePandaDocAgreement(Application $application): Application
+    {
+        try {
+            if (!$application->ghl_document_id) {
+                $application->update([
+                    'ghl_document_id' => $this->pandadoc->createAgreement($application),
+                    'agreement_provider' => 'pandadoc',
                     'ghl_sign_url' => null,
                     'agreement_sent_at' => now(),
                 ]);
@@ -125,9 +151,7 @@ class ApplicationService
             $application->update(['ghl_error' => null]);
             $this->refreshSignature($application, force: true);
 
-            // PandaDoc needs a few seconds to make the document: wait for it, so Step 2 opens with the link
-            for ($i = 0; $application->agreement_provider === 'pandadoc' && !$application->ghl_sign_url
-                && !$application->isSigned() && $application->ghl_document_id
+            for ($i = 0; !$application->ghl_sign_url && !$application->isSigned() && $application->ghl_document_id
                 && $i < config('merchant-application.pandadoc.wait_seconds'); $i++) {
                 \Illuminate\Support\Sleep::for(1)->second();
                 $this->refreshSignature($application, force: true);
@@ -227,6 +251,22 @@ class ApplicationService
         }
 
         return $sent ? $url : null;
+    }
+
+    /**
+     * A new upload link for the "agreement signed" email (same kind as "Finish later", without
+     * changing how the applicant chose to send documents). Only its hash is stored.
+     */
+    public function uploadLinkFor(Application $application): string
+    {
+        $token = Str::random(40);
+
+        $application->update([
+            'upload_token' => hash('sha256', $token),
+            'upload_token_expires_at' => now()->addDays((int) config('merchant-application.upload_link_days')),
+        ]);
+
+        return route('apply.link', $token);
     }
 
     public static function findByUploadToken(string $token): ?Application

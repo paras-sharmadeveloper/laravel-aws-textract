@@ -6,6 +6,7 @@ use App\Http\Controllers\MerchantApplication\PortalApplicationController;
 use App\Http\Middleware\AffiliatePortal\Authenticate as PortalAuthenticate;
 use App\Http\Controllers\MerchantApplication\BusinessSearchController;
 use App\Http\Controllers\MerchantApplication\GhlWebhookController;
+use App\Http\Controllers\MerchantApplication\PandaDocWebhookController;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
@@ -45,6 +46,12 @@ Route::post('webhooks/ghl/agreement-signed', GhlWebhookController::class)
     ->withoutMiddleware(ValidateCsrfToken::class)
     ->middleware('throttle:apply-webhook')
     ->name('apply.webhook');
+
+// PandaDoc "Document state changed" webhook: signed with the shared key, no CSRF token
+Route::post('webhooks/pandadoc', PandaDocWebhookController::class)
+    ->withoutMiddleware(ValidateCsrfToken::class)
+    ->middleware('throttle:apply-webhook')
+    ->name('apply.pandadoc-webhook');
 
 // Admin portal: applications, behind the existing leads permissions
 Route::prefix('admin/applications')->name('admin.applications.')->middleware('auth')->group(function () {

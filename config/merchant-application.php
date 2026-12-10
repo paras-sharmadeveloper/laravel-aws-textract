@@ -56,6 +56,8 @@ return [
         'template_id' => env('PANDADOC_TEMPLATE_ID', '9i5vpM3Czst3WorTwxTVDQ'),
         // Template role the owner signs as
         'signer_role' => env('PANDADOC_SIGNER_ROLE', 'Client'),
+        // Shared key of the webhook (Developer Dashboard → Webhooks), for /webhooks/pandadoc
+        'webhook_key' => env('PANDADOC_WEBHOOK_KEY'),
         // Seconds Step 1 waits for PandaDoc to finish the document, so Step 2 opens with the link
         'wait_seconds' => 6,
     ],

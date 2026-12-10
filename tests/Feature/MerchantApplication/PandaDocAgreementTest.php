@@ -76,7 +76,9 @@ class PandaDocAgreementTest extends ApplicationTestCase
         });
         // Sent once, by PandaDoc's email too (not silent); GHL sends nothing
         Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents/pd-1/send' && $r['silent'] === false);
-        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/proposals/templates/send'));
+        // No GHL contact and no GHL agreement: Step 1 is only saved here
+        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/proposals/templates/send') || str_contains($r->url(), '/contacts/upsert'));
+        $this->assertNull($application->ghl_contact_id);
 
         $this->get(route('apply.show', $application))->assertOk()
             ->assertSee('data-state="ready"', false)
@@ -124,5 +126,44 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->artisan('merchant-application:check-agreements')->expectsOutput('Checked 1 agreement(s).')->assertSuccessful();
 
         $this->assertTrue($application->fresh()->isSigned());
+    }
+
+    private function webhook(array $events, ?string $signature = null)
+    {
+        $body = json_encode($events);
+
+        return $this->call('POST', route('apply.pandadoc-webhook', ['signature' => $signature ?? hash_hmac('sha256', $body, 'pd-hook-key')]),
+            [], [], [], ['CONTENT_TYPE' => 'application/json'], $body);
+    }
+
+    public function test_the_webhook_marks_the_agreement_signed_and_emails_the_upload_link(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['merchant-application.pandadoc.webhook_key' => 'pd-hook-key']);
+        $this->fakePandaDoc(['document.completed']);
+        $application = $this->signedApplication(['signed_at' => null, 'status' => 'step1_done', 'ghl_document_id' => 'pd-1',
+            'agreement_provider' => 'pandadoc', 'ghl_sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
+        $events = [['event' => 'document_state_changed', 'data' => ['id' => 'pd-1', 'status' => 'document.completed']]];
+
+        // A wrong signature changes nothing
+        $this->webhook($events, 'wrong')->assertForbidden();
+        $this->assertFalse($application->fresh()->isSigned());
+
+        $this->webhook($events)->assertNoContent();
+        $this->assertTrue($application->fresh()->isSigned());
+
+        // The confirmation email carries a working link to upload the documents
+        $link = null;
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\MerchantApplication\ApplicationSignedMail::class, function ($mail) use (&$link) {
+            return (bool) preg_match('~\[Upload your documents\]\((http[^)]+)\)~', $mail->bodyText, $m) && ($link = $m[1]);
+        });
+        $token = basename(parse_url($link, PHP_URL_PATH));
+        $this->assertSame($application->id, \App\Services\MerchantApplication\ApplicationService::findByUploadToken($token)?->id);
+        $this->assertNull($application->fresh()->documents_method);
+    }
+
+    public function test_the_webhook_is_off_without_a_key(): void
+    {
+        $this->webhook([['data' => ['id' => 'pd-1']]], 'x')->assertNotFound();
     }
 }
