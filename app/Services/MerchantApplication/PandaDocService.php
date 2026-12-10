@@ -5,6 +5,7 @@ namespace App\Services\MerchantApplication;
 use App\Models\MerchantApplication\Application;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -32,7 +33,7 @@ class PandaDocService
                 'last_name' => $application->owner_last_name,
                 'role' => config('merchant-application.pandadoc.signer_role'),
             ]],
-            'fields' => $this->fields($application),
+            'fields' => $this->onlyTemplateFields($this->fields($application)),
             'metadata' => ['application_id' => (string) $application->public_id],
         ]), 'agreement create');
 
@@ -61,8 +62,28 @@ class PandaDocService
 
         $status = (string) $this->checked($response, 'agreement status')->json('status');
 
+        // Sent: signed for us as soon as the owner (signer role) has signed, without waiting for
+        // the internal signers, whose part can take longer
+        if (!in_array($status, ['document.draft', 'document.completed', 'document.error', 'document.uploaded'], true)) {
+            $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
+            $owner = $this->signer($details->json('recipients') ?? []);
+
+            return $this->state(true, $status, $signUrl ?: ($owner['shared_link'] ?? null), !empty($owner['has_completed']));
+        }
+
+        // Already sent by us (we have its link): PandaDoc can still say "draft" for a few seconds
+        // after sending, and a second send would be refused, so it is not sent again
+        if ($status === 'document.draft' && $signUrl) {
+            return $this->state(true, 'document.sent', $signUrl);
+        }
+
         if ($status === 'document.draft') {
             $sent = $this->client()->post("/documents/{$documentId}/send", ['silent' => false]);
+
+            // 409: no longer a draft, so it was sent already (by another check at the same moment)
+            if ($sent->status() === 409) {
+                return $this->agreementStatusAfterSend($documentId);
+            }
 
             // Refused (not a busy or broken PandaDoc): the owner never gets it, so Step 2 shows the error.
             // With a sandbox key PandaDoc only sends to the sender's own email domain.
@@ -75,18 +96,25 @@ class PandaDocService
             $this->checked($sent, 'agreement send');
             $status = (string) ($sent->json('status') ?: 'document.sent');
             $signUrl = $this->signerLink($sent->json('recipients') ?? []) ?? $signUrl;
-        } elseif (!$signUrl && in_array($status, ['document.sent', 'document.viewed'], true)) {
-            $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
-            $signUrl = $this->signerLink($details->json('recipients') ?? []);
         }
 
         return $this->state(true, $status, $signUrl);
     }
 
+    /** The state of a document that was sent, with the owner's link from its details. */
+    private function agreementStatusAfterSend(string $documentId): array
+    {
+        $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
+        $status = (string) ($details->json('status') ?: 'document.sent');
+
+        // Still shown as a draft for a moment after sending: it is sent
+        return $this->state(true, $status === 'document.draft' ? 'document.sent' : $status, $this->signerLink($details->json('recipients') ?? []));
+    }
+
     /**
-     * The signed agreement as PandaDoc keeps it (PDF bytes). Only a completed document can be
-     * downloaded; PandaDoc may need a moment after signing, so a failure is thrown and the
-     * caller (a queued job) tries again later.
+     * The agreement as PandaDoc keeps it (PDF bytes), with the owner's signature: it can be
+     * downloaded before the internal signers finish. A failure is thrown and the caller
+     * (a queued job) tries again later.
      */
     public function download(string $documentId): string
     {
@@ -118,7 +146,8 @@ class PandaDocService
             'Organization.Business_Phone' => $application->owner_phone ? \App\Support\Phone::display($application->owner_phone) : null,
             'Organization.Address.House' => $house,
             'Organization.Address.Street' => $street,
-            'Organization.Address.City' => $application->city,
+            // Applications saved before the city fallback: the city as written in the address
+            'Organization.Address.City' => $application->city ?: BusinessSearchService::cityFromAddress((string) $application->address),
             'Organization.Address.State' => $application->state,
             'Organization.Address.ZIP' => $application->postal_code,
             'Deal.Affiliate.Name' => $application->affiliate?->name ?? 'DPS Payments',
@@ -135,6 +164,33 @@ class PandaDocService
             ->all();
     }
 
+    /**
+     * Only the fields the template has (a field missing from the template, e.g. before the amount
+     * field is named there, is left out instead of risking the document). The template's field
+     * names are kept 10 minutes; if they cannot be read, everything is sent.
+     */
+    private function onlyTemplateFields(array $fields): array
+    {
+        $template = (string) config('merchant-application.pandadoc.template_id');
+
+        $names = Cache::remember("pandadoc-template-fields:{$template}", now()->addMinutes(10), function () use ($template) {
+            try {
+                $response = $this->client()->get("/templates/{$template}/details");
+            } catch (\Throwable) {
+                return null;
+            }
+
+            $names = $response->successful()
+                ? collect($response->json('fields') ?? [])->flatMap(fn($f) => [$f['merge_field'] ?? null, $f['name'] ?? null])->filter()->unique()->values()->all()
+                : [];
+
+            // Nothing read: not kept, and everything is sent
+            return $names ?: null;
+        });
+
+        return $names === null ? $fields : array_intersect_key($fields, array_flip($names));
+    }
+
     /** "12 Court Street" → ['12', 'Court Street']; without a number the whole street is the street. */
     private function splitStreet(string $street): array
     {
@@ -145,18 +201,23 @@ class PandaDocService
 
     private function signerLink(array $recipients): ?string
     {
-        $role = config('merchant-application.pandadoc.signer_role');
-        $signer = collect($recipients)->first(fn($r) => ($r['role'] ?? null) === $role || ($r['recipient_type'] ?? null) === 'signer')
-            ?? ($recipients[0] ?? []);
-
-        return $signer['shared_link'] ?? null;
+        return $this->signer($recipients)['shared_link'] ?? null;
     }
 
-    private function state(bool $found, ?string $status, ?string $signUrl): array
+    /** The owner among the recipients: the signer role ("Client"). The template has internal signers too. */
+    private function signer(array $recipients): array
+    {
+        $role = config('merchant-application.pandadoc.signer_role');
+
+        return collect($recipients)->first(fn($r) => ($r['role'] ?? null) === $role)
+            ?? (count($recipients) === 1 ? $recipients[0] : []);
+    }
+
+    private function state(bool $found, ?string $status, ?string $signUrl, bool $ownerSigned = false): array
     {
         return [
             'found' => $found,
-            'signed' => $status === 'document.completed',
+            'signed' => $status === 'document.completed' || $ownerSigned,
             'status' => $status,
             'sign_url' => $signUrl,
             // The document could not be made: a new one is needed

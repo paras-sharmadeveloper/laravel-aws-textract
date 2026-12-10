@@ -28,9 +28,11 @@
             return true;
         }
 
-        if (data.sign_url) link.href = data.sign_url;
+        // PandaDoc agreements are signed from the email: no button, so never the "ready" panel
+        const button = root.dataset.signButton !== '0';
+        if (data.sign_url && link) link.href = data.sign_url;
 
-        show(data.error ? 'error' : !data.agreement_sent ? 'preparing' : data.sign_url ? 'ready' : 'emailed');
+        show(data.error ? 'error' : !data.agreement_sent ? 'preparing' : data.sign_url && button ? 'ready' : 'emailed');
         return false;
     }
 

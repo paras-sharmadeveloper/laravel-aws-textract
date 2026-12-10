@@ -7,7 +7,8 @@
     $state = match (true) {
         (bool) $application->ghl_error => 'error',
         !$application->ghl_document_id => 'preparing',
-        (bool) $application->ghl_sign_url => 'ready',
+        // PandaDoc: no "Open and sign" button, the owner signs from PandaDoc's email
+        (bool) $application->ghl_sign_url && $application->agreement_provider !== 'pandadoc' => 'ready',
         default => 'emailed',
     };
     $tz = config('merchant-application.timezone');
@@ -21,7 +22,8 @@
 <div class="shell app-card ma-card" id="signStep" data-state="{{ $state }}"
     data-status-url="{{ route('apply.status', $application) }}"
     data-retry-url="{{ route('apply.agreement', $application) }}"
-    data-show-url="{{ route('apply.show', $application) }}">
+    data-show-url="{{ route('apply.show', $application) }}"
+    data-sign-button="{{ $application->agreement_provider === 'pandadoc' ? '0' : '1' }}">
 
     @include('merchant-application.partials.stepper', ['current' => 2])
 
@@ -55,6 +57,7 @@
             </form>
         </div>
 
+        @if ($application->agreement_provider !== 'pandadoc')
         <div class="ma-sign-panel is-ready" data-when="ready" {{ $hide('ready') }}>
             <div>
                 <strong>Your agreement is ready to sign.</strong>
@@ -63,6 +66,7 @@
             <a href="{{ $application->ghl_sign_url ?: '#' }}" class="ma-btn-primary" target="_blank"
                 rel="noopener noreferrer" data-sign-link>Open and sign the agreement ↗</a>
         </div>
+        @endif
 
         <div class="ma-sign-panel is-ready" data-when="emailed" {{ $hide('emailed') }}>
             <div>

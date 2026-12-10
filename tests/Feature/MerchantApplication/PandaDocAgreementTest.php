@@ -25,14 +25,14 @@ class PandaDocAgreementTest extends ApplicationTestCase
     }
 
     /** Google + GHL as usual, and PandaDoc: create, then status (404 while it is being made), send, details. */
-    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc', $send = null): void
+    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc', $send = null, ?array $recipients = null): void
     {
         $this->fakeApis();
         Http::fake([
             self::PD . '/documents/pd-1/send' => $send ?? Http::response(['id' => 'pd-1', 'status' => 'document.sent',
                 'recipients' => [['email' => 'sam@example.com', 'role' => 'Client', 'recipient_type' => 'signer', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1/download' => Http::response("%PDF-1.7 signed agreement", 200, ['Content-Type' => 'application/pdf']),
-            self::PD . '/documents/pd-1/details' => Http::response(['recipients' => [['role' => 'Client', 'shared_link' => $link]]]),
+            self::PD . '/documents/pd-1/details' => Http::response(['recipients' => $recipients ?? [['role' => 'Client', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1' => Http::sequence(array_map(
                 fn($s) => $s === 404 ? Http::response([], 404) : Http::response(['id' => 'pd-1', 'status' => $s]),
                 $statuses
@@ -82,9 +82,12 @@ class PandaDocAgreementTest extends ApplicationTestCase
         Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/proposals/templates/send') || str_contains($r->url(), '/contacts/upsert'));
         $this->assertNull($application->ghl_contact_id);
 
+        // No "Open and sign" button: the owner signs from PandaDoc's email
         $this->get(route('apply.show', $application))->assertOk()
-            ->assertSee('data-state="ready"', false)
-            ->assertSee('https://app.pandadoc.com/document/v2?token=abc', false);
+            ->assertSee('data-state="emailed"', false)
+            ->assertSee('We emailed your agreement to sam@example.com.')
+            ->assertDontSee('Open and sign the agreement')
+            ->assertDontSee('https://app.pandadoc.com/document/v2?token=abc', false);
     }
 
     public function test_completed_in_pandadoc_marks_the_application_signed(): void
@@ -256,7 +259,6 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
     public function test_amount_requested_is_saved_and_filled_in_the_document(): void
     {
-        config(['merchant-application.pandadoc.amount_field' => 'Deal.Amount_Requested']);
         $this->fakePandaDoc();
 
         $this->post(route('apply.store'), $this->step1(['amount_requested' => '$50,000']))->assertRedirect();
@@ -279,13 +281,123 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->assertSame(0, Application::count());
     }
 
-    public function test_without_a_template_field_the_amount_is_not_sent_to_pandadoc(): void
+    public function test_a_field_the_template_does_not_have_is_left_out(): void
     {
+        // The template's fields: the amount field is not named there yet
         $this->fakePandaDoc();
+        Http::fake([self::PD . '/templates/tpl-pd/details' => Http::response(['fields' => [
+            ['name' => 'Person.FirstName', 'merge_field' => 'Person.FirstName'],
+            ['name' => 'Text', 'merge_field' => null],
+        ]])]);
 
         $this->post(route('apply.store'), $this->step1(['amount_requested' => '75000']))->assertRedirect();
 
         $this->assertSame(75000, Application::firstOrFail()->amount_requested);
-        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && !str_contains(json_encode($r['fields']), '75'));
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && $r['fields'] === ['Person.FirstName' => ['value' => 'Sam']]);
+    }
+
+    public function test_once_the_template_names_the_amount_field_it_is_filled(): void
+    {
+        $this->fakePandaDoc();
+        Http::fake([self::PD . '/templates/tpl-pd/details' => Http::response(['fields' => [
+            ['name' => 'Deal.Amount_Requested', 'merge_field' => 'Deal.Amount_Requested'],
+            ['name' => 'Organization.Address.City', 'merge_field' => 'Organization.Address.City'],
+        ]])]);
+
+        $this->post(route('apply.store'), $this->step1(['amount_requested' => '75000']))->assertRedirect();
+
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents'
+            && $r['fields'] === ['Organization.Address.City' => ['value' => 'Brooklyn'], 'Deal.Amount_Requested' => ['value' => '$75,000']]);
+    }
+
+    public function test_a_document_still_shown_as_draft_after_sending_is_not_sent_again(): void
+    {
+        // PandaDoc says "draft" for a moment after the send: no second send, no error on Step 2
+        $this->fakePandaDoc(['document.draft', 'document.draft', 'document.draft', 'document.sent']);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->travel(10)->seconds();
+        $this->getJson(route('apply.status', $application))->assertJson(['error' => null, 'agreement_sent' => true]);
+        $this->travel(10)->seconds();
+        $this->getJson(route('apply.status', $application))->assertJson(['error' => null]);
+
+        $this->assertCount(1, Http::recorded(fn(Request $r) => str_ends_with($r->url(), '/send')));
+        $this->assertNull($application->fresh()->ghl_error);
+        $this->get(route('apply.show', $application))->assertSee('data-state="emailed"', false);
+    }
+
+    public function test_a_send_refused_because_it_was_already_sent_is_not_an_error(): void
+    {
+        // Two checks at the same moment: the second send gets 409 "not a draft"
+        $this->fakePandaDoc(['document.draft'], send: Http::response(['detail' => 'Document is not in draft status'], 409));
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+
+        $this->assertNull($application->ghl_error);
+        $this->assertSame('https://app.pandadoc.com/document/v2?token=abc', $application->ghl_sign_url);
+    }
+
+    public function test_signed_as_soon_as_the_owner_signs_without_waiting_for_the_internal_signers(): void
+    {
+        Queue::fake();
+        // The template also has internal signers (Admin, API): the document is not completed yet
+        $this->fakePandaDoc(['document.draft', 'document.viewed'], recipients: [
+            ['role' => 'Admin', 'recipient_type' => 'signer', 'has_completed' => false],
+            ['role' => 'API', 'recipient_type' => 'signer', 'has_completed' => false],
+            ['role' => 'Client', 'recipient_type' => 'signer', 'has_completed' => true, 'shared_link' => 'https://app.pandadoc.com/document/v2?token=abc'],
+        ]);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->travel(10)->seconds();
+
+        $this->getJson(route('apply.status', $application))->assertJson(['signed' => true]);
+        $this->assertSame('signed', $application->fresh()->status);
+        // Step 3 (documents) opens now
+        $this->assertSame(3, $application->fresh()->currentStep());
+    }
+
+    public function test_not_signed_while_only_an_internal_signer_has_signed(): void
+    {
+        $this->fakePandaDoc(['document.draft', 'document.viewed'], recipients: [
+            ['role' => 'Admin', 'recipient_type' => 'signer', 'has_completed' => true],
+            ['role' => 'Client', 'recipient_type' => 'signer', 'has_completed' => false, 'shared_link' => 'https://app.pandadoc.com/document/v2?token=abc'],
+        ]);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->travel(10)->seconds();
+
+        $this->getJson(route('apply.status', $application))->assertJson(['signed' => false]);
+    }
+
+    public function test_the_city_comes_from_the_address_when_google_has_no_locality(): void
+    {
+        // Waddell, AZ: Google gives it only as a neighborhood
+        $place = app(\App\Services\MerchantApplication\BusinessSearchService::class)->format($this->googlePlace([
+            'formattedAddress' => '8200 N Sarival Ave, Waddell, AZ 85355, USA',
+            'addressComponents' => [
+                ['longText' => '8200', 'shortText' => '8200', 'types' => ['street_number']],
+                ['longText' => 'North Sarival Avenue', 'shortText' => 'N Sarival Ave', 'types' => ['route']],
+                ['longText' => 'Waddell', 'shortText' => 'Waddell', 'types' => ['neighborhood', 'political']],
+                ['longText' => 'Arizona', 'shortText' => 'AZ', 'types' => ['administrative_area_level_1']],
+                ['longText' => '85355', 'shortText' => '85355', 'types' => ['postal_code']],
+                ['longText' => 'United States', 'shortText' => 'US', 'types' => ['country']],
+            ],
+        ]));
+        $this->assertSame('Waddell', $place['city']);
+
+        $this->fakePandaDoc();
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+
+        $this->assertSame('Waddell', \App\Services\MerchantApplication\BusinessSearchService::cityFromAddress('8200 N Sarival Ave, Waddell, AZ 85355, USA'));
+        $this->assertNull(\App\Services\MerchantApplication\BusinessSearchService::cityFromAddress('8200 N Sarival Ave, AZ 85355, USA'));
+
+        // An application saved without a city still gets it in the document, from the address
+        $application = Application::firstOrFail();
+        $application->update(['city' => null, 'address' => '8200 N Sarival Ave, Waddell, AZ 85355, USA']);
+        $this->assertSame(['value' => 'Waddell'], app(\App\Services\MerchantApplication\PandaDocService::class)->fields($application->fresh())['Organization.Address.City']);
     }
 }

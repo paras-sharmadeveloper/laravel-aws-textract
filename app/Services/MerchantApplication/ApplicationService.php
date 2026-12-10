@@ -205,8 +205,13 @@ class ApplicationService
         }
 
         if ($state['sign_url'] && $state['sign_url'] !== $application->ghl_sign_url) {
-            // Sent after all: an earlier refusal no longer applies
-            $application->update(['ghl_sign_url' => $state['sign_url']] + ($application->agreement_provider === 'pandadoc' ? ['ghl_error' => null] : []));
+            $application->update(['ghl_sign_url' => $state['sign_url']]);
+        }
+
+        // PandaDoc: sent (or further) means an earlier error no longer applies
+        if ($application->agreement_provider === 'pandadoc' && $application->ghl_error
+            && in_array($state['status'], ['document.sent', 'document.viewed', 'document.completed'], true)) {
+            $application->update(['ghl_error' => null]);
         }
 
         if ($state['signed']) {
