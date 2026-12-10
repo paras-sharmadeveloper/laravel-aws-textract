@@ -76,6 +76,20 @@ class BusinessSearchService
         }) ?: null;
     }
 
+    /** "8200 N Sarival Ave, Waddell, AZ 85355, USA" → "Waddell": the part before "STATE ZIP". */
+    public static function cityFromAddress(string $address): ?string
+    {
+        $parts = array_map('trim', explode(',', $address));
+
+        foreach ($parts as $i => $part) {
+            if ($i > 0 && preg_match('/^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/', $part)) {
+                return $parts[$i - 1] !== '' && !preg_match('/^\d/', $parts[$i - 1]) ? $parts[$i - 1] : null;
+            }
+        }
+
+        return null;
+    }
+
     /** A US place of an allowed type. */
     public function accepted(array $place): bool
     {
@@ -97,7 +111,11 @@ class BusinessSearchService
             'street' => $street ?: null,
             // Short form too ("2799 NY-112" next to "2799 New York 112"), for matching Pipedrive addresses
             'street_short' => trim(($part('street_number') ?? '') . ' ' . ($part('route') ?? '')) ?: null,
-            'city' => $part('locality', 'longText') ?? $part('sublocality', 'longText') ?? $part('postal_town', 'longText'),
+            // Some places have no locality (e.g. "Waddell, AZ" is only a neighborhood): then the
+            // other parts, and last the city as written in the address
+            'city' => $part('locality', 'longText') ?? $part('sublocality', 'longText') ?? $part('postal_town', 'longText')
+                ?? $part('administrative_area_level_3', 'longText') ?? $part('neighborhood', 'longText')
+                ?? self::cityFromAddress($place['formattedAddress'] ?? ''),
             'state' => $part('administrative_area_level_1'),
             'postal_code' => $part('postal_code', 'longText'),
             'country' => $part('country'),

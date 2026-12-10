@@ -61,6 +61,15 @@ class PandaDocService
 
         $status = (string) $this->checked($response, 'agreement status')->json('status');
 
+        // Sent: signed for us as soon as the owner (signer role) has signed, without waiting for
+        // the internal signers, whose part can take longer
+        if (!in_array($status, ['document.draft', 'document.completed', 'document.error', 'document.uploaded'], true)) {
+            $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
+            $owner = $this->signer($details->json('recipients') ?? []);
+
+            return $this->state(true, $status, $signUrl ?: ($owner['shared_link'] ?? null), !empty($owner['has_completed']));
+        }
+
         // Already sent by us (we have its link): PandaDoc can still say "draft" for a few seconds
         // after sending, and a second send would be refused, so it is not sent again
         if ($status === 'document.draft' && $signUrl) {
@@ -86,9 +95,6 @@ class PandaDocService
             $this->checked($sent, 'agreement send');
             $status = (string) ($sent->json('status') ?: 'document.sent');
             $signUrl = $this->signerLink($sent->json('recipients') ?? []) ?? $signUrl;
-        } elseif (!$signUrl && in_array($status, ['document.sent', 'document.viewed'], true)) {
-            $details = $this->send(fn() => $this->client()->get("/documents/{$documentId}/details"), 'agreement details');
-            $signUrl = $this->signerLink($details->json('recipients') ?? []);
         }
 
         return $this->state(true, $status, $signUrl);
@@ -105,9 +111,9 @@ class PandaDocService
     }
 
     /**
-     * The signed agreement as PandaDoc keeps it (PDF bytes). Only a completed document can be
-     * downloaded; PandaDoc may need a moment after signing, so a failure is thrown and the
-     * caller (a queued job) tries again later.
+     * The agreement as PandaDoc keeps it (PDF bytes), with the owner's signature: it can be
+     * downloaded before the internal signers finish. A failure is thrown and the caller
+     * (a queued job) tries again later.
      */
     public function download(string $documentId): string
     {
@@ -139,7 +145,8 @@ class PandaDocService
             'Organization.Business_Phone' => $application->owner_phone ? \App\Support\Phone::display($application->owner_phone) : null,
             'Organization.Address.House' => $house,
             'Organization.Address.Street' => $street,
-            'Organization.Address.City' => $application->city,
+            // Applications saved before the city fallback: the city as written in the address
+            'Organization.Address.City' => $application->city ?: BusinessSearchService::cityFromAddress((string) $application->address),
             'Organization.Address.State' => $application->state,
             'Organization.Address.ZIP' => $application->postal_code,
             'Deal.Affiliate.Name' => $application->affiliate?->name ?? 'DPS Payments',
@@ -166,18 +173,23 @@ class PandaDocService
 
     private function signerLink(array $recipients): ?string
     {
-        $role = config('merchant-application.pandadoc.signer_role');
-        $signer = collect($recipients)->first(fn($r) => ($r['role'] ?? null) === $role || ($r['recipient_type'] ?? null) === 'signer')
-            ?? ($recipients[0] ?? []);
-
-        return $signer['shared_link'] ?? null;
+        return $this->signer($recipients)['shared_link'] ?? null;
     }
 
-    private function state(bool $found, ?string $status, ?string $signUrl): array
+    /** The owner among the recipients: the signer role ("Client"). The template has internal signers too. */
+    private function signer(array $recipients): array
+    {
+        $role = config('merchant-application.pandadoc.signer_role');
+
+        return collect($recipients)->first(fn($r) => ($r['role'] ?? null) === $role)
+            ?? (count($recipients) === 1 ? $recipients[0] : []);
+    }
+
+    private function state(bool $found, ?string $status, ?string $signUrl, bool $ownerSigned = false): array
     {
         return [
             'found' => $found,
-            'signed' => $status === 'document.completed',
+            'signed' => $status === 'document.completed' || $ownerSigned,
             'status' => $status,
             'sign_url' => $signUrl,
             // The document could not be made: a new one is needed

@@ -25,14 +25,14 @@ class PandaDocAgreementTest extends ApplicationTestCase
     }
 
     /** Google + GHL as usual, and PandaDoc: create, then status (404 while it is being made), send, details. */
-    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc', $send = null): void
+    private function fakePandaDoc(array $statuses = ['document.draft'], string $link = 'https://app.pandadoc.com/document/v2?token=abc', $send = null, ?array $recipients = null): void
     {
         $this->fakeApis();
         Http::fake([
             self::PD . '/documents/pd-1/send' => $send ?? Http::response(['id' => 'pd-1', 'status' => 'document.sent',
                 'recipients' => [['email' => 'sam@example.com', 'role' => 'Client', 'recipient_type' => 'signer', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1/download' => Http::response("%PDF-1.7 signed agreement", 200, ['Content-Type' => 'application/pdf']),
-            self::PD . '/documents/pd-1/details' => Http::response(['recipients' => [['role' => 'Client', 'shared_link' => $link]]]),
+            self::PD . '/documents/pd-1/details' => Http::response(['recipients' => $recipients ?? [['role' => 'Client', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1' => Http::sequence(array_map(
                 fn($s) => $s === 404 ? Http::response([], 404) : Http::response(['id' => 'pd-1', 'status' => $s]),
                 $statuses
@@ -319,5 +319,67 @@ class PandaDocAgreementTest extends ApplicationTestCase
 
         $this->assertNull($application->ghl_error);
         $this->assertSame('https://app.pandadoc.com/document/v2?token=abc', $application->ghl_sign_url);
+    }
+
+    public function test_signed_as_soon_as_the_owner_signs_without_waiting_for_the_internal_signers(): void
+    {
+        Queue::fake();
+        // The template also has internal signers (Admin, API): the document is not completed yet
+        $this->fakePandaDoc(['document.draft', 'document.viewed'], recipients: [
+            ['role' => 'Admin', 'recipient_type' => 'signer', 'has_completed' => false],
+            ['role' => 'API', 'recipient_type' => 'signer', 'has_completed' => false],
+            ['role' => 'Client', 'recipient_type' => 'signer', 'has_completed' => true, 'shared_link' => 'https://app.pandadoc.com/document/v2?token=abc'],
+        ]);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->travel(10)->seconds();
+
+        $this->getJson(route('apply.status', $application))->assertJson(['signed' => true]);
+        $this->assertSame('signed', $application->fresh()->status);
+        // Step 3 (documents) opens now
+        $this->assertSame(3, $application->fresh()->currentStep());
+    }
+
+    public function test_not_signed_while_only_an_internal_signer_has_signed(): void
+    {
+        $this->fakePandaDoc(['document.draft', 'document.viewed'], recipients: [
+            ['role' => 'Admin', 'recipient_type' => 'signer', 'has_completed' => true],
+            ['role' => 'Client', 'recipient_type' => 'signer', 'has_completed' => false, 'shared_link' => 'https://app.pandadoc.com/document/v2?token=abc'],
+        ]);
+
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+        $application = Application::firstOrFail();
+        $this->travel(10)->seconds();
+
+        $this->getJson(route('apply.status', $application))->assertJson(['signed' => false]);
+    }
+
+    public function test_the_city_comes_from_the_address_when_google_has_no_locality(): void
+    {
+        // Waddell, AZ: Google gives it only as a neighborhood
+        $place = app(\App\Services\MerchantApplication\BusinessSearchService::class)->format($this->googlePlace([
+            'formattedAddress' => '8200 N Sarival Ave, Waddell, AZ 85355, USA',
+            'addressComponents' => [
+                ['longText' => '8200', 'shortText' => '8200', 'types' => ['street_number']],
+                ['longText' => 'North Sarival Avenue', 'shortText' => 'N Sarival Ave', 'types' => ['route']],
+                ['longText' => 'Waddell', 'shortText' => 'Waddell', 'types' => ['neighborhood', 'political']],
+                ['longText' => 'Arizona', 'shortText' => 'AZ', 'types' => ['administrative_area_level_1']],
+                ['longText' => '85355', 'shortText' => '85355', 'types' => ['postal_code']],
+                ['longText' => 'United States', 'shortText' => 'US', 'types' => ['country']],
+            ],
+        ]));
+        $this->assertSame('Waddell', $place['city']);
+
+        $this->fakePandaDoc();
+        $this->post(route('apply.store'), $this->step1())->assertRedirect();
+
+        $this->assertSame('Waddell', \App\Services\MerchantApplication\BusinessSearchService::cityFromAddress('8200 N Sarival Ave, Waddell, AZ 85355, USA'));
+        $this->assertNull(\App\Services\MerchantApplication\BusinessSearchService::cityFromAddress('8200 N Sarival Ave, AZ 85355, USA'));
+
+        // An application saved without a city still gets it in the document, from the address
+        $application = Application::firstOrFail();
+        $application->update(['city' => null, 'address' => '8200 N Sarival Ave, Waddell, AZ 85355, USA']);
+        $this->assertSame(['value' => 'Waddell'], app(\App\Services\MerchantApplication\PandaDocService::class)->fields($application->fresh())['Organization.Address.City']);
     }
 }
