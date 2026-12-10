@@ -166,7 +166,8 @@ class PipedriveSyncTest extends PortalTestCase
 
         $commission = Commission::firstOrFail();
         $this->assertSame($account->affiliate_id, $commission->affiliate_id);
-        $this->assertSame('Harbor Street Grill LLC', $commission->merchant_name);
+        // The DBA (deal title), not the LLC
+        $this->assertSame('Harbor Street Grill', $commission->merchant_name);
         $this->assertSame('50000.00', $commission->funded_amount);
         $this->assertSame('1250.50', $commission->amount);
         // Rate = 1,250.50 ÷ 50,000; a commission set in Pipedrive counts as paid

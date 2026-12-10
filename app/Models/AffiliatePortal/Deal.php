@@ -20,8 +20,8 @@ class Deal extends Model
         'onboarding' => ['label' => 'Onboarding', 'color' => '#8A7BA8'],
         'funding_queue' => ['label' => 'Funding Queue', 'color' => '#A88A3F'],
         'funded' => ['label' => 'Funded', 'color' => '#BFA15A'],
-        // Marked lost in Pipedrive; reopening it there moves the card back
-        'lost' => ['label' => 'Lost', 'color' => '#B4533A'],
+        // Marked lost in Pipedrive (shown as "Does not qualify"); reopening it there moves the card back
+        'lost' => ['label' => 'Does not qualify', 'color' => '#B4533A'],
     ];
 
     /** "What happens next" copy for each stage after Referred, from the design. */
@@ -32,7 +32,7 @@ class Deal extends Model
         'onboarding' => 'Approved. Equipment is being configured and the install is being scheduled. No action needed from you.',
         'funding_queue' => 'Onboarding is complete. The deal is in the final funding queue, and funds go out next. No action needed from you.',
         'funded' => 'Funded. Your commission shows under Commissions. Ask the owner for three referrals.',
-        'lost' => 'This deal was marked lost. If you think it can still close, contact your DPS rep.',
+        'lost' => 'This deal does not qualify. If you think it still can, contact your DPS rep.',
     ];
 
     public const BUSINESS_TYPES = [
