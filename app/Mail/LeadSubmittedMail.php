@@ -36,8 +36,8 @@ class LeadSubmittedMail extends Mailable
         ));
 
         return new Content(
-            view: 'emails.lead-submitted',
-            text: 'emails.lead-submitted-text',
+            view: 'emails.layout.html',
+            text: 'emails.layout.text',
             with: ['paragraphs' => $paragraphs],
         );
     }

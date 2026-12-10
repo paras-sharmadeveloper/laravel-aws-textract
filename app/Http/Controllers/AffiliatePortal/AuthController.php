@@ -80,12 +80,11 @@ class AuthController extends Controller
                 'created_at' => now(),
             ]);
 
-            PortalMailer::send($email, 'Reset your DPS Affiliate Portal password', implode("\n\n", [
-                'Hi ' . $account->firstName() . ',',
-                'Use this link to set a new password for the DPS Affiliate Portal. It works for ' . self::RESET_MINUTES . ' minutes.',
-                route('portal.password.reset', $token),
-                "If you didn't ask for this, you can ignore this email.",
-                'DPS Payments',
+            // Text: resources/views/emails/affiliate/password-reset.blade.php
+            PortalMailer::send($email, ...\App\Support\EmailTemplate::render('affiliate.password-reset', [
+                'firstName' => $account->firstName(),
+                'minutes' => self::RESET_MINUTES,
+                'link' => route('portal.password.reset', $token),
             ]));
         }
 

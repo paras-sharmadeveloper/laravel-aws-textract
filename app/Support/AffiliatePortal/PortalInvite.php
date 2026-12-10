@@ -51,15 +51,16 @@ class PortalInvite
             'created_at' => now(),
         ]);
 
-        return PortalMailer::send($email, 'Your DPS Affiliate Portal is ready', implode("\n\n", [
-            'Hi ' . $account->firstName() . ',',
-            'Your DPS Affiliate Portal is ready. It is where you submit restaurant and bar deals, follow each one from referral to funding, and see your commissions.',
-            'First, choose your password. This link works for ' . self::HOURS . ' hours and only once:',
-            route('portal.welcome', $token),
-            'After that, sign in any time at ' . route('portal.login') . ' with your email (' . $email . ') and your password.',
-            'Questions? Just reply to this email or book a call with us from the portal.',
-            "Welcome aboard,\nDPS Payments",
-        ]));
+        // Text: resources/views/emails/affiliate/welcome.blade.php
+        [$subject, $body] = \App\Support\EmailTemplate::render('affiliate.welcome', [
+            'firstName' => $account->firstName(),
+            'hours' => self::HOURS,
+            'link' => route('portal.welcome', $token),
+            'loginUrl' => route('portal.login'),
+            'email' => $email,
+        ]);
+
+        return PortalMailer::send($email, $subject, $body);
     }
 
     /** The account a welcome link belongs to, while the link is still valid. */

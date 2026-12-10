@@ -189,11 +189,11 @@ class DealController extends PortalController
         $token = $this->deals->issueOwnerLink($deal);
         $affiliateName = $this->account()->affiliate->name;
 
-        $sent = PortalMailer::send($email, "{$affiliateName} referred you to DPS Payments", implode("\n\n", [
-            "Hi {$deal->owner_first_name},",
-            "{$affiliateName} referred you to DPS Payments for upfront funding. Upload your documents here (about 2 minutes):",
-            route('portal.owner.show', $token),
-            'DPS Payments',
+        // Text: resources/views/emails/merchant/referral-upload-link.blade.php
+        $sent = PortalMailer::send($email, ...\App\Support\EmailTemplate::render('merchant.referral-upload-link', [
+            'firstName' => $deal->owner_first_name,
+            'affiliateName' => $affiliateName,
+            'link' => route('portal.owner.show', $token),
         ]));
         // [TODO] Also text the link to $phone once an SMS provider is chosen.
 

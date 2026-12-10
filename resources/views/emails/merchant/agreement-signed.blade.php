@@ -1,0 +1,12 @@
+{{-- To the merchant once the agreement is signed, with the PDF confirmation attached. Sent by App\Jobs\MerchantApplication\SendSignedConfirmation --}}
+Subject: Your DPS Payments agreement is signed
+
+Hi {{ $firstName }},
+
+Thank you for signing the Merchant Program Application and Agreement for {{ $businessName }}. Your confirmation is attached for your records: it lists the details you submitted and when you signed.
+
+Next step: upload the owner's ID and the last 3 months of bank and processing statements on your application page, so we can review your funding.
+
+Questions? Just reply to this email.
+
+DPS Payments

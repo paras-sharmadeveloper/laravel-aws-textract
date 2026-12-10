@@ -189,12 +189,12 @@ class ApplicationService
         $url = route('apply.link', $token);
         $days = (int) config('merchant-application.upload_link_days');
 
-        $sent = PortalMailer::send($application->owner_email, "Upload your documents for {$application->business_name}", implode("\n\n", [
-            "Hi {$application->owner_first_name},",
-            "Your application for {$application->business_name} is signed. Upload your documents here when you have them (about 2 minutes):",
-            $url,
-            "This link works for {$days} days. Reply to this email if it has expired.",
-            'DPS Payments',
+        // Text: resources/views/emails/merchant/application-upload-link.blade.php
+        $sent = PortalMailer::send($application->owner_email, ...\App\Support\EmailTemplate::render('merchant.application-upload-link', [
+            'firstName' => $application->owner_first_name,
+            'businessName' => $application->business_name,
+            'link' => $url,
+            'days' => $days,
         ]));
         // [TODO] Also text the link once SMS is set up.
 

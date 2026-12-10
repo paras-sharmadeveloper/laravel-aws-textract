@@ -44,15 +44,15 @@ class SendSignedConfirmation implements ShouldQueue
                 $mailer = Mail::mailer('smtp');
             }
 
+            // Text: resources/views/emails/merchant/agreement-signed.blade.php
+            [$subject, $body] = \App\Support\EmailTemplate::render('merchant.agreement-signed', [
+                'firstName' => $application->owner_first_name,
+                'businessName' => $application->business_name,
+            ]);
+
             $mailer->to($application->owner_email)->send(new ApplicationSignedMail(
-                "Your DPS Payments agreement is signed",
-                implode("\n\n", [
-                    "Hi {$application->owner_first_name},",
-                    "Thank you for signing the Merchant Program Application and Agreement for {$application->business_name}. Your confirmation is attached for your records: it lists the details you submitted and when you signed.",
-                    "Next step: upload the owner's ID and the last 3 months of bank and processing statements on your application page, so we can review your funding.",
-                    "Questions? Just reply to this email.",
-                    "DPS Payments",
-                ]),
+                $subject,
+                $body,
                 $pdf->render($application),
                 'DPS-Agreement-Confirmation-' . Str::slug($application->business_name) . '.pdf',
             ));
