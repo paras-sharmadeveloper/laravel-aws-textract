@@ -84,6 +84,23 @@ class PandaDocService
     }
 
     /**
+     * The signed agreement as PandaDoc keeps it (PDF bytes). Only a completed document can be
+     * downloaded; PandaDoc may need a moment after signing, so a failure is thrown and the
+     * caller (a queued job) tries again later.
+     */
+    public function download(string $documentId): string
+    {
+        $response = $this->send(fn() => $this->client()->timeout(60)->get("/documents/{$documentId}/download"), 'agreement download');
+        $pdf = $response->body();
+
+        if (!str_starts_with($pdf, '%PDF')) {
+            throw new PandaDocException('PandaDoc did not return a PDF.');
+        }
+
+        return $pdf;
+    }
+
+    /**
      * The template's fields filled from Step 1, by PandaDoc field name. Only what the
      * application holds is sent; the rest stays empty in the document.
      */

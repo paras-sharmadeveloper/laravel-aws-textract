@@ -31,6 +31,7 @@ class PandaDocAgreementTest extends ApplicationTestCase
         Http::fake([
             self::PD . '/documents/pd-1/send' => $send ?? Http::response(['id' => 'pd-1', 'status' => 'document.sent',
                 'recipients' => [['email' => 'sam@example.com', 'role' => 'Client', 'recipient_type' => 'signer', 'shared_link' => $link]]]),
+            self::PD . '/documents/pd-1/download' => Http::response("%PDF-1.7 signed agreement", 200, ['Content-Type' => 'application/pdf']),
             self::PD . '/documents/pd-1/details' => Http::response(['recipients' => [['role' => 'Client', 'shared_link' => $link]]]),
             self::PD . '/documents/pd-1' => Http::sequence(array_map(
                 fn($s) => $s === 404 ? Http::response([], 404) : Http::response(['id' => 'pd-1', 'status' => $s]),
@@ -158,6 +159,10 @@ class PandaDocAgreementTest extends ApplicationTestCase
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\MerchantApplication\ApplicationSignedMail::class, function ($mail) use (&$link) {
             return (bool) preg_match('~\[Upload your documents\]\((http[^)]+)\)~', $mail->bodyText, $m) && ($link = $m[1]);
         });
+        // The attachment is PandaDoc's signed agreement, not our generated confirmation
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\MerchantApplication\ApplicationSignedMail::class, fn($mail) => $mail->pdf === '%PDF-1.7 signed agreement'
+            && $mail->attachments()[0]->as === 'DPS-Merchant-Agreement-bella-notte-trattoria.pdf'
+            && str_contains($mail->bodyText, 'A copy of your signed agreement is attached'));
         $token = basename(parse_url($link, PHP_URL_PATH));
         $this->assertSame($application->id, \App\Services\MerchantApplication\ApplicationService::findByUploadToken($token)?->id);
         $this->assertNull($application->fresh()->documents_method);
@@ -230,5 +235,22 @@ class PandaDocAgreementTest extends ApplicationTestCase
         $this->get(route('apply.show', $application))->assertSee('data-state="error"', false);
 
         $this->postJson(route('apply.agreement', $application))->assertJson(['error' => null, 'sign_url' => 'https://app.pandadoc.com/document/v2?token=abc']);
+    }
+
+    public function test_when_pandadoc_has_no_pdf_yet_the_email_waits_and_is_tried_again(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->fakeApis();
+        Http::fake([self::PD . '/documents/pd-1/download' => Http::response(['detail' => 'not ready'], 409)]);
+        $application = $this->signedApplication(['agreement_provider' => 'pandadoc', 'ghl_document_id' => 'pd-1']);
+
+        try {
+            (new \App\Jobs\MerchantApplication\SendSignedConfirmation($application->id))->handle(app(\App\Services\MerchantApplication\AgreementCopyPdf::class));
+            $this->fail('The job should throw so the queue tries again.');
+        } catch (\App\Services\MerchantApplication\PandaDocException) {
+        }
+
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        $this->assertNull($application->fresh()->confirmation_sent_at);
     }
 }
