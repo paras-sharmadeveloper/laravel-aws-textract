@@ -1,1 +1,1 @@
-{!! implode("\n\n", $paragraphs) !!}
+{!! $plainText !!}

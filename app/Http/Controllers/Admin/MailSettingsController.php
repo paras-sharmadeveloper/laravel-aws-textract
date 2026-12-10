@@ -103,7 +103,7 @@ class MailSettingsController extends Controller
                 '[Test] ' . MailSettings::render($settings["{$prefix}subject"], $values),
                 MailSettings::render($settings["{$prefix}body"], $values),
                 $settings['reply_to'] ?: null,
-            ));
+            )->withDesign(\App\Support\EmailDesign::forLead((bool) $prefix, $values)));
         } catch (\Throwable $e) {
             return back()->withInput()->with('error', 'The test email could not be sent: ' . Str::limit($e->getMessage(), 300));
         }

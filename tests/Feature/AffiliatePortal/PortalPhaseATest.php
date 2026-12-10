@@ -26,7 +26,7 @@ class PortalPhaseATest extends PortalTestCase
         Mail::assertSent(LeadSubmittedMail::class, function (LeadSubmittedMail $m) use ($deal) {
             return $m->hasTo('teams@dpspayments.com')
                 && $m->hasReplyTo('janedoe@example.com')
-                && str_contains($m->bodyText, 'Affiliate: Jane Doe')
+                && str_contains($m->bodyText, "AFFILIATE\nName: Jane Doe")
                 && str_contains($m->bodyText, 'Email: janedoe@example.com')
                 && str_contains($m->bodyText, 'Related deal: ' . $deal->business_name)
                 && str_contains($m->bodyText, 'Where is it?')
