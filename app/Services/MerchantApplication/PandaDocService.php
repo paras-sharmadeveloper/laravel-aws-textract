@@ -62,7 +62,17 @@ class PandaDocService
         $status = (string) $this->checked($response, 'agreement status')->json('status');
 
         if ($status === 'document.draft') {
-            $sent = $this->send(fn() => $this->client()->post("/documents/{$documentId}/send", ['silent' => false]), 'agreement send');
+            $sent = $this->client()->post("/documents/{$documentId}/send", ['silent' => false]);
+
+            // Refused (not a busy or broken PandaDoc): the owner never gets it, so Step 2 shows the error.
+            // With a sandbox key PandaDoc only sends to the sender's own email domain.
+            if ($sent->clientError() && $sent->status() !== 429) {
+                Log::warning('PandaDoc agreement send refused', ['document' => $documentId, 'status' => $sent->status(), 'body' => mb_substr($sent->body(), 0, 1000)]);
+
+                return $this->state(true, $status, $signUrl) + ['send_refused' => true];
+            }
+
+            $this->checked($sent, 'agreement send');
             $status = (string) ($sent->json('status') ?: 'document.sent');
             $signUrl = $this->signerLink($sent->json('recipients') ?? []) ?? $signUrl;
         } elseif (!$signUrl && in_array($status, ['document.sent', 'document.viewed'], true)) {

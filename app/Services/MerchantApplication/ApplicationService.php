@@ -151,7 +151,7 @@ class ApplicationService
             $application->update(['ghl_error' => null]);
             $this->refreshSignature($application, force: true);
 
-            for ($i = 0; !$application->ghl_sign_url && !$application->isSigned() && $application->ghl_document_id
+            for ($i = 0; !$application->ghl_sign_url && !$application->isSigned() && $application->ghl_document_id && !$application->ghl_error
                 && $i < config('merchant-application.pandadoc.wait_seconds'); $i++) {
                 \Illuminate\Support\Sleep::for(1)->second();
                 $this->refreshSignature($application, force: true);
@@ -196,8 +196,16 @@ class ApplicationService
             return $application;
         }
 
+        // PandaDoc refused to send it: shown on Step 2 with "Try again" (which tries the send again)
+        if ($state['send_refused'] ?? false) {
+            $application->update(['ghl_error' => 'PandaDoc refused to send the document.']);
+
+            return $application;
+        }
+
         if ($state['sign_url'] && $state['sign_url'] !== $application->ghl_sign_url) {
-            $application->update(['ghl_sign_url' => $state['sign_url']]);
+            // Sent after all: an earlier refusal no longer applies
+            $application->update(['ghl_sign_url' => $state['sign_url']] + ($application->agreement_provider === 'pandadoc' ? ['ghl_error' => null] : []));
         }
 
         if ($state['signed']) {
