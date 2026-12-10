@@ -66,6 +66,15 @@ class ApplicationService
             $application->update($attributes + ['ghl_document_id' => null, 'ghl_sign_url' => null, 'agreement_sent_at' => null, 'agreement_provider' => null]);
         } else {
             $application = Application::create($attributes);
+
+            // Through an affiliate's link: the affiliate hears about it right away (once)
+            if ($application->affiliate_id) {
+                try {
+                    \App\Jobs\MerchantApplication\SendApplicationAffiliateEmail::dispatch($application->id);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
         }
 
         $this->prepareAgreement($application);
@@ -394,6 +403,10 @@ class ApplicationService
                 'pipedrive_org_id' => $application->pipedrive_deal_id ? $application->pipedrive_org_id : null,
                 'pipedrive_deal_id' => $application->pipedrive_deal_id,
             ]);
+            // The affiliate was told when the application came in: not again for this lead
+            if ($application->affiliate_notified_at) {
+                $lead->forceFill(['affiliate_notified_at' => $application->affiliate_notified_at])->save();
+            }
 
             $lead->update(['payload' => ['intake' => ['files' => $files, 'result' => [
                 'lead_id' => $lead->id,
