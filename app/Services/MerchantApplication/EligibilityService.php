@@ -38,9 +38,9 @@ class EligibilityService
      */
     public function pipeline(string $email, string $phone, ?string $ignoreContactId = null): array
     {
-        // With PandaDoc nothing goes to GHL: the owner is looked up in Pipedrive (open deal by email or phone)
+        // With PandaDoc nothing goes to GHL: the owner is looked up in Pipedrive (a deal by email or phone)
         if (config('merchant-application.agreement_provider') === 'pandadoc') {
-            return $this->pipedrive->ownerHasOpenDeal($email, $phone)
+            return $this->pipedrive->ownerHasDeal($email, $phone)
                 ? ['ok' => false, 'message' => 'This business is already working with our sales team. Your account executive will follow up with you directly.']
                 : ['ok' => true, 'message' => 'Not already working with our sales team.'];
         }
