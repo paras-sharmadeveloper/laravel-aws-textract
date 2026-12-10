@@ -1,7 +1,7 @@
 {{--
-    Step 2 "Review and Sign". The agreement itself is signed in GoHighLevel (Documents & Contracts):
-    this page shows what was filled in, opens the signing link, and moves on by itself once GHL
-    reports the signature (polling here, plus the GHL webhook on the server).
+    Step 2 "Review and Sign". The agreement itself is signed in PandaDoc (or GHL, by config
+    merchant-application.agreement_provider): this page opens the signing link and moves on by itself
+    once the signature is reported (polling here, plus the 5-minute check / GHL webhook on the server).
 --}}
 @php
     $state = match (true) {

@@ -25,6 +25,7 @@ class ApplicationService
         private GhlService $ghl,
         private DocumentStorage $storage,
         private PipedriveApplication $pipedrive,
+        private PandaDocService $pandadoc,
     ) {}
 
     /**
@@ -61,7 +62,7 @@ class ApplicationService
 
         if ($application) {
             // Changed details need a new agreement
-            $application->update($attributes + ['ghl_document_id' => null, 'ghl_sign_url' => null, 'agreement_sent_at' => null]);
+            $application->update($attributes + ['ghl_document_id' => null, 'ghl_sign_url' => null, 'agreement_sent_at' => null, 'agreement_provider' => null]);
         } else {
             $application = Application::create($attributes);
         }
@@ -109,14 +110,28 @@ class ApplicationService
             ]);
 
             if (!$application->ghl_document_id) {
+                // PandaDoc (or GHL, by config): the agreement filled in from Step 1
+                $provider = config('merchant-application.agreement_provider') === 'pandadoc' ? 'pandadoc' : 'ghl';
                 $application->update([
-                    'ghl_document_id' => $this->ghl->sendAgreement($contact['id']),
+                    'ghl_document_id' => $provider === 'pandadoc'
+                        ? $this->pandadoc->createAgreement($application)
+                        : $this->ghl->sendAgreement($contact['id']),
+                    'agreement_provider' => $provider,
+                    'ghl_sign_url' => null,
                     'agreement_sent_at' => now(),
                 ]);
             }
 
             $application->update(['ghl_error' => null]);
             $this->refreshSignature($application, force: true);
+
+            // PandaDoc needs a few seconds to make the document: wait for it, so Step 2 opens with the link
+            for ($i = 0; $application->agreement_provider === 'pandadoc' && !$application->ghl_sign_url
+                && !$application->isSigned() && $application->ghl_document_id
+                && $i < config('merchant-application.pandadoc.wait_seconds'); $i++) {
+                \Illuminate\Support\Sleep::for(1)->second();
+                $this->refreshSignature($application, force: true);
+            }
         } catch (GhlException $e) {
             $application->update(['ghl_error' => $e->getMessage()]);
         }
@@ -141,9 +156,18 @@ class ApplicationService
         $application->update(['agreement_checked_at' => now()]);
 
         try {
-            $state = $this->ghl->agreementStatus($application->ghl_document_id, $application->agreement_sent_at ?? $application->created_at);
+            $state = $application->agreement_provider === 'pandadoc'
+                ? $this->pandadoc->agreementStatus($application->ghl_document_id, $application->ghl_sign_url)
+                : $this->ghl->agreementStatus($application->ghl_document_id, $application->agreement_sent_at ?? $application->created_at);
         } catch (GhlException $e) {
             Log::info('Agreement status check failed', ['application' => $application->id, 'error' => $e->getMessage()]);
+
+            return $application;
+        }
+
+        // PandaDoc could not make the document: "Try again" makes a new one
+        if ($state['failed'] ?? false) {
+            $application->update(['ghl_document_id' => null, 'ghl_sign_url' => null, 'ghl_error' => 'PandaDoc could not create the document.']);
 
             return $application;
         }
