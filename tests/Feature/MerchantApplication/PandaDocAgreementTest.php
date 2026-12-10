@@ -166,4 +166,48 @@ class PandaDocAgreementTest extends ApplicationTestCase
     {
         $this->webhook([['data' => ['id' => 'pd-1']]], 'x')->assertNotFound();
     }
+
+    public function test_the_owner_check_uses_pipedrive_and_blocks_an_open_deal(): void
+    {
+        $pd = 'https://acme.pipedrive.com/v1';
+        config(['affiliate-portal-pipedrive.enabled' => true, 'services.pipedrive.base_url' => $pd,
+            'services.pipedrive.api_key' => 'test-token', 'services.pipedrive.owner_id' => 7]);
+        $this->fakePandaDoc();
+        Http::fake([
+            $pd . '/organizations/search*' => Http::response(['data' => ['items' => []]]),
+            // Found by phone (+1 and 10 digits); a different number with the same digits elsewhere is ignored
+            $pd . '/persons/search*' => function (Request $r) {
+                parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+                return Http::response(['data' => ['items' => $q['fields'] === 'phone'
+                    ? [['item' => ['id' => 41, 'emails' => ['other@example.com'], 'phones' => ['+1 (646) 555-0199']]],
+                       ['item' => ['id' => 42, 'emails' => [], 'phones' => ['+44 7700 900199']]]]
+                    : []]]);
+            },
+            $pd . '/persons/41/deals*' => Http::response(['data' => [['id' => 900, 'status' => 'open']]]),
+        ]);
+
+        $this->post(route('apply.store'), $this->step1())
+            ->assertSessionHasErrors(['pipeline' => 'This business is already working with our sales team. Your account executive will follow up with you directly.']);
+        $this->assertSame(0, Application::count());
+        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), 'leadconnectorhq.com'));
+        Http::assertNotSent(fn(Request $r) => str_contains($r->url(), '/persons/42/'));
+    }
+
+    public function test_one_upload_link_for_the_signed_email_and_finish_later(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $application = $this->signedApplication(['agreement_provider' => 'pandadoc', 'ghl_document_id' => 'pd-1']);
+        $service = app(\App\Services\MerchantApplication\ApplicationService::class);
+
+        $first = $service->uploadLinkFor($application);
+        $this->travel(3)->days();
+        $again = $service->sendUploadLink($application->fresh());
+
+        $this->assertSame($first, $again);
+        // Sending it again gives it the full days again
+        $this->assertTrue($application->fresh()->upload_token_expires_at->gt(now()->addDays(6)));
+        $this->get($first)->assertRedirect();
+        $this->assertStringNotContainsString(basename($first), json_encode($application->fresh()->toArray()));
+    }
 }

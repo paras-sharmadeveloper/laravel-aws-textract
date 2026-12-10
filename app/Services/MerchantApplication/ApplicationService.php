@@ -225,16 +225,13 @@ class ApplicationService
     {
         $this->assertSigned($application);
 
-        $token = Str::random(40);
-
         $application->update([
             'documents_method' => 'later',
             'status' => $application->isComplete() ? 'complete' : 'documents_pending',
-            'upload_token' => hash('sha256', $token),
-            'upload_token_expires_at' => now()->addDays((int) config('merchant-application.upload_link_days')),
         ]);
 
-        $url = route('apply.link', $token);
+        // The same link as in the "agreement signed" email, if it was sent
+        $url = $this->uploadLinkFor($application);
         $days = (int) config('merchant-application.upload_link_days');
 
         // Text: resources/views/emails/merchant/application-upload-link.blade.php
@@ -254,15 +251,22 @@ class ApplicationService
     }
 
     /**
-     * A new upload link for the "agreement signed" email (same kind as "Finish later", without
-     * changing how the applicant chose to send documents). Only its hash is stored.
+     * The application's upload link, for the "agreement signed" email and "Finish later".
+     * One link per application: an existing one is sent again, and each send gives it the
+     * full number of days again. A new one is made only when there is none yet.
      */
     public function uploadLinkFor(Application $application): string
     {
-        $token = Str::random(40);
+        $token = $application->upload_token ? $application->upload_token_encrypted : null;
+
+        // Only a token that still matches the stored hash is reused
+        if (!$token || !hash_equals((string) $application->upload_token, hash('sha256', $token))) {
+            $token = Str::random(40);
+        }
 
         $application->update([
             'upload_token' => hash('sha256', $token),
+            'upload_token_encrypted' => $token,
             'upload_token_expires_at' => now()->addDays((int) config('merchant-application.upload_link_days')),
         ]);
 
@@ -391,6 +395,7 @@ class ApplicationService
                 'submitted_at' => now(),
                 // The finish-later link is no longer needed
                 'upload_token' => null,
+                'upload_token_encrypted' => null,
                 'upload_token_expires_at' => null,
             ]);
 
@@ -418,7 +423,8 @@ class ApplicationService
 
         try {
             $checks['pipeline'] = $this->eligibility->pipeline(Str::lower($input['owner_email']), $input['owner_phone'], $ownContactId);
-        } catch (GhlException) {
+        } catch (\Throwable $e) {
+            Log::warning('Merchant application: pipeline check failed', ['error' => $e->getMessage()]);
             $checks['pipeline'] = ['ok' => false, 'message' => "We couldn't finish our checks just now. Please try again in a minute."];
         }
 

@@ -57,6 +57,49 @@ class PipedriveApplication
         return $exists ? ['ok' => false, 'message' => config('merchant-application.pipedrive.existing_message')] : $ok;
     }
 
+    /**
+     * True when a Pipedrive person with this email or phone has an open deal (the owner is
+     * already working with the sales team). Throws when Pipedrive cannot be searched.
+     */
+    public function ownerHasOpenDeal(string $email, string $phone): bool
+    {
+        if (!$this->configured()) {
+            return false;
+        }
+
+        $digits = substr(preg_replace('/\D/', '', $phone), -10);
+        $searches = [['term' => $email, 'fields' => 'email', 'exact_match' => true]];
+        if (strlen($digits) === 10) {
+            // Deals pushed from here store the phone as +1XXXXXXXXXX; others may hold just the digits
+            $searches[] = ['term' => '+1' . $digits, 'fields' => 'phone'];
+            $searches[] = ['term' => $digits, 'fields' => 'phone'];
+        }
+
+        $people = [];
+        foreach ($searches as $query) {
+            [$data] = $this->api->page('/persons/search', $query + ['limit' => 50]);
+
+            foreach ($data['items'] ?? [] as $item) {
+                $person = $item['item'] ?? [];
+                $emails = array_map('strtolower', (array) ($person['emails'] ?? []));
+                $phones = array_map(fn($p) => substr(preg_replace('/\D/', '', (string) $p), -10), (array) ($person['phones'] ?? []));
+
+                // Only a real match: the same email, or the same 10 phone digits
+                if (isset($person['id']) && (in_array(strtolower($email), $emails, true) || ($digits && in_array($digits, $phones, true)))) {
+                    $people[$person['id']] = true;
+                }
+            }
+        }
+
+        foreach (array_keys($people) as $personId) {
+            if (!empty($this->api->get("/persons/{$personId}/deals", ['status' => 'open', 'limit' => 1]))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function addressHasDeal(array $streets, array $place): bool
     {
         foreach ($this->organizationsNear($streets) as $org) {
