@@ -68,8 +68,8 @@ class EmailTemplateTest extends TestCase
         $text = \App\Support\MailSettings::DEFAULT_TEAM_BODY;
         $text = \App\Support\MailSettings::render($text, $values + ['submission_link' => 'https://x.test/admin/leads/5']);
 
-        $mail = (new \App\Mail\LeadSubmittedMail('New Submission', $text))->withDesign(EmailDesign::forLead(true, $values));
-        $mail->assertSeeInHtml('NEW SUBMISSION')
+        $mail = (new \App\Mail\LeadSubmittedMail('New Referral', $text))->withDesign(EmailDesign::forLead(true, $values));
+        $mail->assertSeeInHtml('NEW REFERRAL')
             ->assertSeeInHtml('Jane Bakery <span style="font-style:italic; color:#8F7431;">· 3 location(s)</span>', false)
             ->assertSeeInHtml('Jane Bakery (3 location(s)) via Jhon Rocha. Same-day response required.')
             // CAPITAL titles become the MERCHANT / AFFILIATE boxes, the link line the button

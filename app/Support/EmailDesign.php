@@ -122,13 +122,13 @@ class EmailDesign
     public static function forLead(bool $team, array $values): array
     {
         if (!$team) {
-            return ['eyebrow' => 'NEW SUBMISSION', 'preview' => "A new application for {$values['business_name']} just came in through your link."];
+            return ['eyebrow' => 'NEW REFERRAL', 'preview' => "A new application for {$values['business_name']} just came in through your link."];
         }
 
         $locations = "{$values['number_of_locations']} location(s)";
 
         return [
-            'eyebrow' => 'NEW SUBMISSION',
+            'eyebrow' => 'NEW REFERRAL',
             'headline' => str_replace('*', '', $values['business_name']) . " *· {$locations}*",
             'preview' => "{$values['business_name']} ({$locations}) via {$values['affiliate_full_name']}. Same-day response required.",
         ];
