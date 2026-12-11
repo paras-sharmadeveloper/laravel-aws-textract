@@ -12,7 +12,9 @@
 
 return [
 
-    // Private disk for deal documents uploaded from the portal. Use "s3" in production.
+    // Private disk for portal files (resources, deal documents, support screenshots). In production
+    // "portal": the S3 bucket submit-portal-bucket. Files saved before keep working from their own
+    // disk; `php artisan affiliate-portal:move-files` moves them.
     'disk' => env('AFFILIATE_PORTAL_DISK', 'local'),
 
     // Per-file upload limit, in kilobytes (matches the 10MB limit of the merchant application)
