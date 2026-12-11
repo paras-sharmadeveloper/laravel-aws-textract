@@ -66,6 +66,7 @@ class PandaDocAgreementTest extends ApplicationTestCase
                     'Person.LastName' => ['value' => 'Lee'],
                     'Person.Name' => ['value' => 'Sam Lee'],
                     'Person.Email' => ['value' => 'sam@example.com'],
+                    'Person.Phone' => ['value' => '+1 (646) 555-0199'],
                     'Organization.DBA' => ['value' => 'Bella Notte Trattoria'],
                     'Organization.Business_Phone' => ['value' => '+1 (646) 555-0199'],
                     'Organization.Address.House' => ['value' => '12'],
