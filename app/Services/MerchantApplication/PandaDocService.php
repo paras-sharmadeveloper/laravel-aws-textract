@@ -184,8 +184,11 @@ class PandaDocService
             'Person.LastName' => $application->owner_last_name,
             'Person.Name' => trim("{$application->owner_first_name} {$application->owner_last_name}"),
             'Person.Email' => $application->owner_email,
+            // The owner's cell from Step 1. Person.Phone is the owner's own phone field (also what
+            // documents made from Pipedrive fill with the person's phone); the template's Cell Phone
+            // box is Organization.Business_Phone today, which gets the same cell from here.
+            'Person.Phone' => $application->owner_phone ? \App\Support\Phone::display($application->owner_phone) : null,
             'Organization.DBA' => $application->business_name,
-            // The template's only phone field: the owner's cell from Step 1
             'Organization.Business_Phone' => $application->owner_phone ? \App\Support\Phone::display($application->owner_phone) : null,
             'Organization.Address.House' => $house,
             'Organization.Address.Street' => $street,
