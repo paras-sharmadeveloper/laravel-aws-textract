@@ -17,7 +17,7 @@
 
 <body>
     <main class="portal-auth">
-        <div class="portal-auth-brand"><b>DPS</b><span>PAYMENTS</span></div>
+        <div class="portal-auth-brand"><img src="{{ asset('images/dps-payments-logo.png') }}" alt="DPS Payments" width="180" height="78"></div>
 
         <div class="portal-auth-card">
             @if (session('success'))

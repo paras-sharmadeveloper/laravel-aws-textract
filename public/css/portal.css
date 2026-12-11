@@ -498,19 +498,10 @@ html:has(.portal-auth) {
     color: var(--navy);
 }
 
-.portal-auth-brand b {
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 56px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -1px;
-}
-
-.portal-auth-brand span {
-    margin-top: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 4px;
+.portal-auth-brand img {
+    display: block;
+    width: 180px;
+    height: auto;
 }
 
 .portal-auth-card {
