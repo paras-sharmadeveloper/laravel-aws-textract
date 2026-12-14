@@ -40,6 +40,7 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::get('/deals/{deal}/documents', [AffiliatePortal\DealController::class, 'documents'])->whereNumber('deal')->name('deals.documents');
         Route::post('/deals/{deal}/documents', [AffiliatePortal\DealController::class, 'chooseMethod'])->whereNumber('deal')->middleware('throttle:portal-actions')->name('deals.method');
         Route::post('/deals/{deal}/resend-link', [AffiliatePortal\DealController::class, 'resendLink'])->whereNumber('deal')->middleware('throttle:portal-actions')->name('deals.resend');
+        Route::post('/deals/{deal}/agreement', [AffiliatePortal\AgreementController::class, 'deal'])->whereNumber('deal')->middleware('throttle:portal-actions')->name('deals.agreement');
         Route::get('/deals/{deal}/upload', [AffiliatePortal\DealController::class, 'upload'])->whereNumber('deal')->name('deals.upload');
         Route::put('/deals/{deal}/new-location', [AffiliatePortal\DealController::class, 'setNewLocation'])->whereNumber('deal')->name('deals.new-location');
         Route::post('/deals/{deal}/files', [AffiliatePortal\DealController::class, 'storeFile'])->whereNumber('deal')->middleware('throttle:portal-uploads')->name('deals.files.store');

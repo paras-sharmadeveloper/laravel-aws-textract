@@ -48,6 +48,7 @@ class PushApplicationToPipedrive implements ShouldQueue, ShouldBeUniqueUntilProc
     {
         if ($application = Application::find($this->applicationId)) {
             $pipedrive->push($application);
+            app(\App\Services\AffiliatePortal\Pipedrive\AgreementFiles::class)->attachForApplication($application);
         }
     }
 }

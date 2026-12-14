@@ -5,7 +5,7 @@
 --}}
 @extends('affiliate-portal.layout', ['styles' => ['portal-submit']])
 
-@section('title', 'Submit a deal')
+@section('title', 'Submit a Referral')
 
 @php
     use App\Models\AffiliatePortal\Deal;
@@ -26,7 +26,7 @@
     <div class="portal-head">
         <div>
             <div class="portal-eyebrow">Step 1 of 2</div>
-            <h1>Submit a deal</h1>
+            <h1>Submit a Referral</h1>
         </div>
     </div>
 

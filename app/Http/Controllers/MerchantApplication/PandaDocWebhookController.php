@@ -30,6 +30,7 @@ class PandaDocWebhookController extends Controller
             ->take(20);
 
         if ($ids->isNotEmpty()) {
+            app(\App\Services\AffiliatePortal\DealAgreement::class)->checkDocuments($ids);
             Application::where('agreement_provider', 'pandadoc')
                 ->whereNull('signed_at')
                 ->whereIn('ghl_document_id', $ids)

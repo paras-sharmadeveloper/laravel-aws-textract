@@ -92,6 +92,7 @@
                         @if ($deal->isWaitingOnAffiliate())
                             <span class="deal-flag">WAITING ON YOU</span>
                         @endif
+                        <span class="deal-origin {{ $deal->origin()[1] }}">{{ $deal->origin()[0] }}</span>
                         <span class="deal-biz">{{ $deal->business_name }}</span>
                         <span class="deal-owner">{{ $deal->ownerName() }}</span>
                         @if ($deal->stage === 'referred')
@@ -145,6 +146,8 @@
                 <span>{{ $waiting ? 'WAITING ON YOU' : 'WHAT HAPPENS NEXT' }}</span>
                 <p>{{ $selected->nextStep() }}</p>
             </div>
+
+            @include('affiliate-portal.deals.agreement', ['deal' => $selected])
 
             @if ($selected->stage === 'referred')
                 <div class="deal-box">

@@ -9,4 +9,5 @@ Artisan::command('inspire', function () {
 
 // Affiliate portal ↔ Pipedrive fallback sync (the webhook does it live)
 \Illuminate\Support\Facades\Schedule::command('portal:pipedrive-sync')->everyFifteenMinutes()->withoutOverlapping();
+\Illuminate\Support\Facades\Schedule::command('portal:check-agreements')->everyFiveMinutes()->withoutOverlapping();
 \Illuminate\Support\Facades\Schedule::command('merchant-application:check-agreements')->everyFiveMinutes()->withoutOverlapping();

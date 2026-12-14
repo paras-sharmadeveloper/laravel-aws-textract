@@ -115,6 +115,12 @@ class Application extends Model
         return $this->signed_at !== null;
     }
 
+    /** The agreement did not go out: it could not be made, or PandaDoc / GHL refused it. */
+    public function agreementFailed(): bool
+    {
+        return !$this->isSigned() && ($this->ghl_error !== null || !$this->ghl_document_id);
+    }
+
     public function isComplete(): bool
     {
         return $this->status === 'complete';

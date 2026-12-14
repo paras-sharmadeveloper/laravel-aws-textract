@@ -75,6 +75,7 @@ Route::prefix('portal/applications')->name('portal.applications.')->middleware(P
     Route::get('/', [PortalApplicationController::class, 'index'])->name('index');
 
     Route::prefix('{application}')->whereUuid('application')->group(function () {
+        Route::post('resend-agreement', [\App\Http\Controllers\AffiliatePortal\AgreementController::class, 'application'])->middleware('throttle:apply-submit')->name('resend-agreement');
         Route::get('documents', [PortalApplicationController::class, 'documents'])->name('documents');
         Route::post('new-location', [PortalApplicationController::class, 'newLocation'])->middleware('throttle:apply-uploads')->name('new-location');
         Route::post('presign', [PortalApplicationController::class, 'presign'])->middleware('throttle:apply-uploads')->name('presign');
