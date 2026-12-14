@@ -34,6 +34,8 @@ class DealPusher
                     $this->createDeal($deal);
                 }
 
+                app(SignedDealMover::class)->move($deal);
+
                 // Documents go across once the deal reaches Docs In
                 if ($deal->stage !== 'referred') {
                     $this->attachDocuments($deal);

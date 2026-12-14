@@ -71,6 +71,7 @@ class Deal extends Model
             'agreement_started_at' => 'datetime',
             'agreement_sent_at' => 'datetime',
             'agreement_signed_at' => 'datetime',
+            'agreement_moved_at' => 'datetime',
         ];
     }
 
@@ -95,7 +96,7 @@ class Deal extends Model
         return $this->hasOne(\App\Models\MerchantApplication\Application::class, 'pipedrive_deal_id', 'pipedrive_deal_id');
     }
 
-    /** Where the deal came from, for the label on its card: [label, css class]. */
+    /** Where the deal came from, for the label in its panel: [label, css class]. */
     public function origin(): array
     {
         return match (true) {
@@ -184,10 +185,17 @@ class Deal extends Model
         return $this->requiredUploaded() >= $this->requiredTotal();
     }
 
-    /** Referred deals without their documents always wait on the affiliate. */
+    /** Documents are still to come: Referred, or moved on only because the owner signed first. */
+    public function needsDocuments(): bool
+    {
+        return ($this->stage === 'referred' || ($this->stage === 'app_signed' && $this->agreement_status === 'signed'))
+            && !$this->hasAllRequiredDocuments();
+    }
+
+    /** Deals without their documents always wait on the affiliate. */
     public function isWaitingOnAffiliate(): bool
     {
-        return !$this->isLost() && ($this->waiting_on_affiliate || ($this->stage === 'referred' && !$this->hasAllRequiredDocuments()));
+        return !$this->isLost() && ($this->waiting_on_affiliate || $this->needsDocuments());
     }
 
     public function daysInStage(): int
@@ -208,7 +216,7 @@ class Deal extends Model
                 : 'Docs are in and the agreement was emailed to the owner. A nudge from you usually gets it signed the same day.';
         }
 
-        if ($this->stage !== 'referred') {
+        if ($this->stage !== 'referred' && !$this->needsDocuments()) {
             return self::NEXT_STEPS[$this->stage] ?? '';
         }
 

@@ -34,7 +34,10 @@
         const locked = mode === 'selected';
         name.readOnly = locked;
         address.readOnly = locked;
-        if (mode !== 'selected') placeId.value = '';
+        if (mode !== 'selected') {
+            placeId.value = '';
+            form.dataset.rating = '';
+        }
     }
 
     function setCheck(key, state, text) {
@@ -159,6 +162,8 @@
         name.value = r.name;
         address.value = r.address;
 
+        form.dataset.rating = r.rating === null ? '' : r.rating;
+
         const c = r.checks;
         setCheck('not_submitted', c.not_submitted ? 'ok' : 'fail',
             c.not_submitted ? 'No other affiliate has sent us this business.' : 'This business was already submitted to DPS.');
@@ -225,6 +230,30 @@
             : d.length > 3 ? '(' + d.slice(0, 3) + ') ' + d.slice(3) : d;
     });
 
+    // Below the rating we look for, or no rating known: the affiliate decides about the agreement
+    const popup = document.getElementById('agreementPopup');
+    const answer = document.getElementById('sendAgreement');
+    let answered = false;
+
+    function askAgreement() {
+        const rating = parseFloat(form.dataset.rating);
+        document.getElementById('agreementPopupText').textContent = (isNaN(rating)
+            ? 'We have no Google rating for this business.'
+            : 'This business has a ' + rating.toFixed(1) + ' Google rating, below the ' + minRating.toFixed(1) + ' we look for.')
+            + ' Do you want us to email the agreement to the owner now? You can also send it later from My deals.';
+        popup.showModal();
+    }
+
+    if (popup) {
+        popup.querySelectorAll('[data-agreement]').forEach(b => b.addEventListener('click', function () {
+            answer.value = b.dataset.agreement;
+            answered = true;
+            popup.close();
+            form.requestSubmit();
+        }));
+        popup.querySelector('[data-agreement-cancel]').addEventListener('click', () => popup.close());
+    }
+
     form.addEventListener('submit', function (e) {
         if (form.dataset.mode === 'search') {
             e.preventDefault();
@@ -232,11 +261,18 @@
             query.focus();
             return;
         }
+        if (popup && !answered && !(parseFloat(form.dataset.rating) >= minRating)) {
+            e.preventDefault();
+            askAgreement();
+            return;
+        }
         button.disabled = true;
         button.textContent = 'Saving…';
     });
 
     window.addEventListener('pageshow', function () {
+        answered = false;
+        answer.value = '';
         button.textContent = 'Save & continue to documents →';
         if (form.dataset.mode !== 'selected' || form.querySelector('[data-check="not_submitted"]').dataset.state !== 'fail') button.disabled = false;
     });

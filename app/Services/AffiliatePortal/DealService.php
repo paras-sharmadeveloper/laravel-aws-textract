@@ -46,7 +46,7 @@ class DealService
         DB::transaction(function () use ($deal, $stage, $waitingOnAffiliate) {
             $deal->update(['stage' => $stage, 'stage_changed_at' => now(), 'waiting_on_affiliate' => $waitingOnAffiliate]);
             $deal->events()->create(['stage' => $stage, 'occurred_at' => now()]);
-            if ($stage !== 'referred') \App\Support\AffiliatePortal\DocumentsPending::clear($deal);
+            if ($stage !== 'referred' && !$deal->needsDocuments()) \App\Support\AffiliatePortal\DocumentsPending::clear($deal);
             if ($stage === 'docs_in') \App\Jobs\AffiliatePortal\SyncDealToPipedrive::dispatchFor($deal);
 
             if ($deal->affiliate_id) {
@@ -123,7 +123,15 @@ class DealService
 
         $deal->update(['documents_method' => 'now']);
 
-        return $deal->stage === 'referred' ? $this->moveTo($deal, 'docs_in') : $deal;
+        if ($deal->stage === 'referred') {
+            return $this->moveTo($deal, 'docs_in');
+        }
+
+        // Signed before the documents came in: the stage stays, the files go to Pipedrive now
+        \App\Support\AffiliatePortal\DocumentsPending::clear($deal);
+        \App\Jobs\AffiliatePortal\SyncDealToPipedrive::dispatchFor($deal);
+
+        return $deal;
     }
 
     /**

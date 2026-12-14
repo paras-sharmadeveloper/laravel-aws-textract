@@ -28,7 +28,7 @@
         'submitUrl' => route('portal.deals.submit', $deal),
         'newLocationUrl' => route('portal.deals.new-location', $deal),
         'removeRoute' => fn($document) => route('portal.deals.files.destroy', [$deal, $document->id]),
-        'readyNote' => 'Everything is in. Submit to move the deal to Docs In.',
+        'readyNote' => $deal->stage === 'referred' ? 'Everything is in. Submit to move the deal to Docs In.' : 'Everything is in. Submit to send the documents to DPS.',
         'asideView' => 'affiliate-portal.deals.upload-missing',
     ])
 @endsection

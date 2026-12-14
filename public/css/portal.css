@@ -913,7 +913,9 @@ html:has(.portal-auth) {
 
 /* Where the deal came from: Submitted by you, Via your link, Added by DPS */
 .deal-origin {
-    align-self: flex-start;
+    display: block;
+    width: fit-content;
+    margin-top: 10px;
     padding: 2px 9px;
     border-radius: 10px;
     background: #EEF0EA;

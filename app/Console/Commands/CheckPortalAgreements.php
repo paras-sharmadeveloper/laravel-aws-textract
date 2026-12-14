@@ -35,10 +35,10 @@ class CheckPortalAgreements extends Command
             ->whereBetween('agreement_started_at', [now()->subDays(2), now()->subMinutes(10)])->limit(20)->get()
             ->each(fn(Deal $deal) => SendDealAgreement::dispatch($deal->id));
 
-        // Agreement PDFs still missing in Pipedrive
+        // Agreement PDFs still missing in Pipedrive, and signed deals not moved to App Signed there yet
         Deal::where('agreement_started_at', '>=', now()->subDays(30))
             ->where(fn($q) => $q->where(fn($q) => $q->where('agreement_status', 'sent')->whereNull('agreement_file_id'))
-                ->orWhere(fn($q) => $q->where('agreement_status', 'signed')->whereNull('agreement_signed_file_id')))
+                ->orWhere(fn($q) => $q->where('agreement_status', 'signed')->where(fn($q) => $q->whereNull('agreement_signed_file_id')->orWhereNull('agreement_moved_at'))))
             ->limit(20)->get()
             ->each(fn(Deal $deal) => SyncDealToPipedrive::dispatchFor($deal));
 

@@ -5,7 +5,7 @@
     No design was supplied for this page; it follows SubmitUpload.dc.html.
 --}}
 @php
-    $submitted = $deal->stage !== 'referred';
+    $submitted = $deal->stage !== 'referred' && !$deal->needsDocuments();
     $referrer = $deal->affiliate?->name;
 @endphp
 <!DOCTYPE html>

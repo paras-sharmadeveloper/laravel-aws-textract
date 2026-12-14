@@ -92,10 +92,9 @@
                         @if ($deal->isWaitingOnAffiliate())
                             <span class="deal-flag">WAITING ON YOU</span>
                         @endif
-                        <span class="deal-origin {{ $deal->origin()[1] }}">{{ $deal->origin()[0] }}</span>
                         <span class="deal-biz">{{ $deal->business_name }}</span>
                         <span class="deal-owner">{{ $deal->ownerName() }}</span>
-                        @if ($deal->stage === 'referred')
+                        @if ($deal->stage === 'referred' || $deal->needsDocuments())
                             <span class="deal-docs">
                                 <span><span>Documents</span><span>{{ $uploaded }} of {{ $total }}</span></span>
                                 <span class="deal-bar" aria-hidden="true"><i style="width: {{ $total ? round($uploaded / $total * 100) : 0 }}%"></i></span>
@@ -136,6 +135,7 @@
                     <span class="portal-eyebrow">{{ strtoupper($selected->stageLabel()) }}</span>
                     <h2 id="dealTitle">{{ $selected->business_name }}</h2>
                     <span class="deal-panel-sub">{{ $selected->ownerName() }} · {{ $selected->locations }} {{ \Illuminate\Support\Str::plural('location', (int) $selected->locations) }}</span>
+                    <span class="deal-origin {{ $selected->origin()[1] }}">{{ $selected->origin()[0] }}</span>
                 </div>
                 <a href="{{ $boardUrl() }}" class="deal-close" aria-label="Close deal details">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
@@ -149,7 +149,7 @@
 
             @include('affiliate-portal.deals.agreement', ['deal' => $selected])
 
-            @if ($selected->stage === 'referred')
+            @if ($selected->stage === 'referred' || $selected->needsDocuments())
                 <div class="deal-box">
                     <div class="deal-box-head"><span>REQUIRED DOCUMENTS</span><strong>{{ $selected->requiredUploaded() }} of {{ $selected->requiredTotal() }} uploaded</strong></div>
                     @foreach ($progress as $category => $slot)

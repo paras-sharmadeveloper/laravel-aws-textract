@@ -14,7 +14,7 @@ class PortalSidebarTest extends PortalTestCase
             ->assertSee('aria-label="Collapse sidebar"', false)
             ->assertSee("localStorage.getItem('dps-portal-sidebar')", false)
             ->assertSee('title="My deals"', false)
-            ->assertSee('title="Submit a deal"', false)
-            ->assertSee('<span>Submit a deal</span>', false);
+            ->assertSee('title="Submit a Referral"', false)
+            ->assertSee('<span>Submit a Referral</span>', false);
     }
 }

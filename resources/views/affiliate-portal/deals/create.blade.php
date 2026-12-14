@@ -39,8 +39,9 @@
     @endif
 
     <form method="POST" action="{{ route('portal.deals.store') }}" class="submit-form" id="dealForm" novalidate
-        data-mode="{{ $mode }}" data-search-url="{{ route('portal.places.search') }}" data-min-rating="{{ $minRating }}">
+        data-mode="{{ $mode }}" data-search-url="{{ route('portal.places.search') }}" data-min-rating="{{ $minRating }}" data-rating="{{ $rating }}">
         @csrf
+        <input type="hidden" name="send_agreement" id="sendAgreement" value="">
         <input type="hidden" name="place_id" id="placeId" value="{{ old('place_id') }}">
 
         <section class="submit-section">
@@ -191,6 +192,8 @@
             <button type="submit" class="portal-btn submit-cta" id="continueBtn">Save &amp; continue to documents →</button>
         </div>
     </form>
+
+    @includeWhen($asksAgreement, 'affiliate-portal.deals.agreement-popup')
 @endsection
 
 @push('scripts')
