@@ -31,6 +31,8 @@ class DealAgreementTest extends PortalTestCase
 
     private int $stageId = 77;
 
+    private bool $pipedriveDown = false;
+
     private string $dealStatus = 'open';
 
     protected function setUp(): void
@@ -64,6 +66,7 @@ class DealAgreementTest extends PortalTestCase
             }
 
             return match (true) {
+                $this->pipedriveDown => Http::response(['error' => 'down'], 503),
                 str_contains($path, '/dealFields') => Http::response(['data' => [['key' => 'affkey', 'name' => 'Affiliate']]]),
                 str_contains($path, '/search') => Http::response(['data' => ['items' => []]]),
                 $path === '/v1/files' => Http::response($this->fileCode === 200 ? ['data' => ['id' => random_int(1000, 9999)]] : [], $this->fileCode),
@@ -106,6 +109,7 @@ class DealAgreementTest extends PortalTestCase
         Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents'
             && $r['recipients'][0]['email'] === 'sam@example.com' && $r['recipients'][0]['role'] === 'Client'
             && $r['recipients'][1]['email'] === 'janedoe@example.com'
+            && $r['metadata'] === ['application_id' => "portal-deal-{$deal->id}", 'pipedrive.deal_id' => '900']
             && $r['fields']['Organization.Address.House']['value'] === '12'
             && $r['fields']['Organization.Address.Street']['value'] === 'Court St'
             && $r['fields']['Organization.Address.City']['value'] === 'Brooklyn'
@@ -245,6 +249,25 @@ class DealAgreementTest extends PortalTestCase
         $this->assertSame('sent', $deal->fresh()->agreement_status);
         // The same draft was sent, not a second document
         $this->assertSame(1, $this->calls('/documents'));
+    }
+
+    public function test_the_agreement_job_makes_the_pipedrive_deal_first_and_goes_out_even_when_it_cannot(): void
+    {
+        $account = $this->signIn();
+        $deal = $this->makeDeal($account);
+        SendDealAgreement::dispatch($deal->id);
+
+        $this->assertSame(900, (int) $deal->fresh()->pipedrive_deal_id);
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && $r['metadata']['pipedrive.deal_id'] === '900');
+
+        $this->pipedriveDown = true;
+        $this->status = 'document.draft';
+        $other = $this->makeDeal($account, ['business_name' => 'Second Bar']);
+        Queue::fake([\App\Jobs\AffiliatePortal\SyncDealToPipedrive::class]);
+        SendDealAgreement::dispatch($other->id);
+
+        $this->assertSame('sent', $other->fresh()->agreement_status);
+        Http::assertSent(fn(Request $r) => $r->url() === self::PD . '/documents' && $r['metadata'] === ['application_id' => "portal-deal-{$other->id}"]);
     }
 
     public function test_a_pandadoc_outage_does_not_stop_the_referral(): void

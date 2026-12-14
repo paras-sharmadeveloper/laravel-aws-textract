@@ -185,6 +185,7 @@ class DealAgreement
             'owner_email' => $deal->owner_email,
             'owner_phone' => $deal->owner_phone,
         ]);
+        $application->forceFill(['pipedrive_deal_id' => $deal->pipedrive_deal_id]);
         $application->setRelation('affiliate', $deal->affiliate);
 
         return $application;
