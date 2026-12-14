@@ -47,6 +47,10 @@ class AffiliateFetch
                 }
             });
 
+        // Agreements of the deals they submitted themselves
+        Deal::where('affiliate_id', $affiliate->id)->whereIn('agreement_status', ['sending', 'sent'])->latest('id')->limit(self::SIGNATURE_CHECKS)->get()
+            ->each(fn(Deal $deal) => app(DealAgreement::class)->check($deal));
+
         // 2. Leads from the affiliate's link
         $result['links'] = $this->leads->importFor($affiliate->id);
 

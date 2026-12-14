@@ -70,6 +70,9 @@
                     @foreach ($applications as $application)
                         @php
                             [$label, $badge] = Portal::STATUSES[$application->status] ?? [$application->status, 'waiting'];
+                            if ($application->agreementFailed()) {
+                                [$label, $badge] = ['Agreement not sent', 'action'];
+                            }
                             $progress = collect($application->documentProgress());
                             $done = $progress->sum('uploaded');
                             $needed = $progress->sum('needed');
@@ -80,7 +83,11 @@
                                 <div class="strong">{{ $application->business_name }}</div>
                                 <div class="muted">{{ $application->ownerName() }} · {{ $application->locations }} {{ \Illuminate\Support\Str::plural('location', $application->locations) }}</div>
                             </td>
-                            <td><span class="portal-badge portal-badge-{{ $badge }}">{{ $label }}</span></td>
+                            <td><span class="portal-badge portal-badge-{{ $badge }}">{{ $label }}</span>
+                                @if (!$application->isSigned() && !$application->agreementFailed() && $application->agreement_sent_at)
+                                    <div class="muted">Agreement sent {{ $application->agreement_sent_at->timezone(config('merchant-application.timezone'))->format('M j') }}</div>
+                                @endif
+                            </td>
                             <td>
                                 @if ($application->isComplete())
                                     <span class="muted">{{ $application->files_count }} {{ \Illuminate\Support\Str::plural('document', $application->files_count) }} sent</span>
@@ -97,6 +104,11 @@
                             <td class="right">
                                 @if ($open)
                                     <a href="{{ route('portal.applications.documents', $application) }}" class="portal-btn">Upload documents</a>
+                                @elseif ($application->agreementFailed())
+                                    <form method="POST" action="{{ route('portal.applications.resend-agreement', $application) }}">
+                                        @csrf
+                                        <button type="submit" class="portal-btn">Resend agreement</button>
+                                    </form>
                                 @endif
                             </td>
                         </tr>

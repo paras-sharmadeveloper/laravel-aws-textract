@@ -38,6 +38,7 @@ class DealPusher
                 if ($deal->stage !== 'referred') {
                     $this->attachDocuments($deal);
                 }
+                app(AgreementFiles::class)->attachForDeal($deal);
 
                 $deal->forceFill(['pipedrive_synced_at' => now(), 'pipedrive_error' => null])->save();
             } catch (\Throwable $e) {

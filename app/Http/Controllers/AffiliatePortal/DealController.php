@@ -23,7 +23,7 @@ class DealController extends PortalController
         // Leads sent through the affiliate's link show here too
         app(\App\Services\AffiliatePortal\LeadDeals::class)->importFor($this->affiliateId());
 
-        $all = Deal::forAffiliate($this->affiliateId())->with('documents:id,portal_deal_id,category')->latest('id')->get();
+        $all = Deal::forAffiliate($this->affiliateId())->with(['documents:id,portal_deal_id,category', 'application:id,pipedrive_deal_id'])->latest('id')->get();
 
         $term = trim((string) $request->query('q'));
         $visible = $term === '' ? $all : $all->filter(fn(Deal $d) => str_contains(
@@ -83,6 +83,7 @@ class DealController extends PortalController
 
         $deal = $this->deals->create($this->affiliateId(), $data);
         \App\Jobs\AffiliatePortal\SyncDealToPipedrive::dispatchFor($deal);
+        app(\App\Services\AffiliatePortal\DealAgreement::class)->queue($deal);
 
         return redirect()->route('portal.deals.documents', $deal);
     }

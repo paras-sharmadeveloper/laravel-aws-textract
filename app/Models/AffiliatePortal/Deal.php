@@ -54,7 +54,7 @@ class Deal extends Model
         'documents_method', 'owner_link_token', 'owner_link_sent_at', 'owner_link_opened_at',
     ];
 
-    protected $hidden = ['owner_link_token'];
+    protected $hidden = ['owner_link_token', 'agreement_sign_url'];
 
     protected function casts(): array
     {
@@ -68,6 +68,9 @@ class Deal extends Model
             'stage_changed_at' => 'datetime',
             'owner_link_sent_at' => 'datetime',
             'owner_link_opened_at' => 'datetime',
+            'agreement_started_at' => 'datetime',
+            'agreement_sent_at' => 'datetime',
+            'agreement_signed_at' => 'datetime',
         ];
     }
 
@@ -84,6 +87,23 @@ class Deal extends Model
     public function events()
     {
         return $this->hasMany(DealEvent::class, 'portal_deal_id')->orderBy('occurred_at')->orderBy('id');
+    }
+
+    /** The merchant application this deal came from, when the owner applied through the affiliate's link. */
+    public function application()
+    {
+        return $this->hasOne(\App\Models\MerchantApplication\Application::class, 'pipedrive_deal_id', 'pipedrive_deal_id');
+    }
+
+    /** Where the deal came from, for the label on its card: [label, css class]. */
+    public function origin(): array
+    {
+        return match (true) {
+            $this->source === 'portal' => ['Submitted by you', 'is-you'],
+            $this->source === \App\Services\AffiliatePortal\LeadDeals::SOURCE, $this->lead_id !== null,
+            $this->pipedrive_deal_id && $this->application => ['Via your link', 'is-link'],
+            default => ['Added by DPS', 'is-dps'],
+        };
     }
 
     /** Every portal query for deals goes through this, so an affiliate only sees their own. */
@@ -182,6 +202,12 @@ class Deal extends Model
 
     public function nextStep(): string
     {
+        if ($this->stage === 'docs_in' && in_array($this->agreement_status, ['sent', 'signed'], true)) {
+            return $this->agreement_status === 'signed'
+                ? 'Docs are in and the agreement is signed. DPS is reviewing the file.'
+                : 'Docs are in and the agreement was emailed to the owner. A nudge from you usually gets it signed the same day.';
+        }
+
         if ($this->stage !== 'referred') {
             return self::NEXT_STEPS[$this->stage] ?? '';
         }
