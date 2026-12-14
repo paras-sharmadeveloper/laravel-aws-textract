@@ -34,7 +34,9 @@ class PandaDocService
                 'role' => config('merchant-application.pandadoc.signer_role'),
             ], ...$this->affiliateCc($application)],
             'fields' => $this->onlyTemplateFields($this->fields($application)),
-            'metadata' => ['application_id' => (string) $application->public_id],
+            // pipedrive.deal_id: the key PandaDoc's own Pipedrive integration puts on documents made from a deal
+            'metadata' => ['application_id' => (string) $application->public_id]
+                + ($application->pipedrive_deal_id ? ['pipedrive.deal_id' => (string) $application->pipedrive_deal_id] : []),
         ] + ($this->senderEmail() ? ['owner' => ['email' => $this->senderEmail()]] : [])), 'agreement create');
 
         $id = $response->json('id');
