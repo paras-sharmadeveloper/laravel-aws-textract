@@ -14,7 +14,7 @@ class SubmitDealScreensTest extends PortalTestCase
 
         $this->get(route('portal.deals.create'))
             ->assertOk()
-            ->assertSee('Submit a deal')
+            ->assertSee('Submit a Referral')
             ->assertSee('Step 1 of 2')
             ->assertSee('data-mode="search"', false)
             ->assertSee("Can't find it? Enter it yourself", false)
@@ -102,7 +102,7 @@ class SubmitDealScreensTest extends PortalTestCase
 
         $this->get(route('portal.deals.index', ['deal' => $deal->id]))
             ->assertSee(route('portal.deals.create'))
-            ->assertSee('Submit a deal')
+            ->assertSee('Submit a Referral')
             ->assertSee(route('portal.deals.upload', $deal))
             ->assertSee('Upload missing docs');
     }

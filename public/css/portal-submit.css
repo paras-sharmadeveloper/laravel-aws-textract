@@ -1351,3 +1351,43 @@ legend.submit-section-head + * {
         text-align: left;
     }
 }
+
+/* "Send the agreement?" for a business below the rating we look for */
+.agreement-popup {
+    width: min(480px, calc(100vw - 32px));
+    margin: auto;
+    padding: 28px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: #FFFDF6;
+    color: var(--ink);
+    box-shadow: 0 20px 60px rgba(20, 28, 23, .3);
+}
+
+.agreement-popup::backdrop {
+    background: rgba(20, 28, 23, .5);
+}
+
+.agreement-popup h2 {
+    margin: 0 0 10px;
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 500;
+}
+
+.agreement-popup p {
+    margin: 0 0 22px;
+    line-height: 1.55;
+}
+
+.agreement-popup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.agreement-popup-actions .portal-btn {
+    flex: 1 1 190px;
+    height: 46px;
+}

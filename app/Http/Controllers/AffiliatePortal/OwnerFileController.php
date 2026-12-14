@@ -19,7 +19,7 @@ class OwnerFileController extends Controller
         $deal = DealService::findByOwnerToken($token);
         abort_unless($deal, 404);
 
-        if ($deal->stage !== 'referred') {
+        if ($deal->stage !== 'referred' && !$deal->needsDocuments()) {
             $message = 'Your documents were already submitted, so files can no longer be removed.';
 
             return $request->expectsJson() ? response()->json(['message' => $message], 409) : back()->with('error', $message);

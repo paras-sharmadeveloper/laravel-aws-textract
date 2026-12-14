@@ -29,6 +29,10 @@ class DealAgreementTest extends PortalTestCase
 
     private int $fileCode = 200;
 
+    private int $stageId = 77;
+
+    private string $dealStatus = 'open';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -64,14 +68,15 @@ class DealAgreementTest extends PortalTestCase
                 str_contains($path, '/search') => Http::response(['data' => ['items' => []]]),
                 $path === '/v1/files' => Http::response($this->fileCode === 200 ? ['data' => ['id' => random_int(1000, 9999)]] : [], $this->fileCode),
                 (bool) preg_match('#/persons/\d+/deals#', $path) => Http::response(['data' => []]),
+                (bool) preg_match('#/deals/\d+$#', $path) && $r->method() === 'GET' => Http::response(['data' => ['id' => 900, 'status' => $this->dealStatus, 'pipeline_id' => 9, 'stage_id' => $this->stageId]]),
                 default => Http::response(['data' => ['id' => 900]]),
             };
         });
     }
 
-    private function submit(): Deal
+    private function submit(array $extra = ['send_agreement' => '1']): Deal
     {
-        $this->post(route('portal.deals.store'), [
+        $this->post(route('portal.deals.store'), $extra + [
             'business_name' => 'Harbor Street Grill', 'address' => '12 Court St, Brooklyn, NY 11201, USA', 'business_type' => Deal::BUSINESS_TYPES[0],
             'locations' => 1, 'owner_first_name' => 'Sam', 'owner_last_name' => 'Lee', 'owner_phone' => '(646) 555-0199', 'owner_email' => 'sam@example.com',
         ])->assertRedirect();
@@ -131,9 +136,99 @@ class DealAgreementTest extends PortalTestCase
 
         $deal->refresh();
         $this->assertSame('signed', $deal->agreement_status);
-        $this->assertSame('referred', $deal->stage);
+        $this->assertSame('app_signed', $deal->stage);
+        $this->assertSame(1, $this->stageMoves());
         $this->assertSame(1, $this->files('agreement-signed-harbor-street-grill.pdf'));
         $this->get(route('portal.deals.index', ['deal' => $deal->id]))->assertSee('Signed on')->assertDontSee('Resend agreement');
+    }
+
+    private function stageMoves(): int
+    {
+        return Http::recorded(fn(Request $r) => $r->method() === 'PUT' && str_contains($r->url(), '/v1/deals/900') && $r['stage_id'] === 92)->count();
+    }
+
+    private function signedDeal(array $attributes = []): Deal
+    {
+        $deal = $this->makeDeal($this->signIn());
+        $deal->forceFill($attributes + ['pipedrive_deal_id' => 900, 'agreement_status' => 'signed', 'agreement_document_id' => 'pd-1',
+            'agreement_email' => 'sam@example.com', 'agreement_started_at' => now(), 'agreement_signed_at' => now()])->save();
+
+        return $deal;
+    }
+
+    private function ratedPlace(?float $rating): array
+    {
+        Cache::put('portal-place:abc', ['place_id' => 'abc', 'name' => 'Harbor Street Grill', 'address' => '12 Court St, Brooklyn, NY 11201, USA', 'rating' => $rating, 'types' => ['bar']]);
+
+        return ['place_id' => 'abc'];
+    }
+
+    public function test_four_stars_or_more_always_gets_the_agreement(): void
+    {
+        $this->signIn();
+
+        $this->assertSame('sent', $this->submit($this->ratedPlace(4.0) + ['send_agreement' => '0'])->agreement_status);
+    }
+
+    public function test_below_four_stars_the_affiliate_decides(): void
+    {
+        $this->signIn();
+        $deal = $this->submit($this->ratedPlace(3.8) + ['send_agreement' => '0']);
+
+        $this->assertNull($deal->agreement_status);
+        $this->assertSame(0, $this->calls('/documents'));
+        $this->get(route('portal.deals.index', ['deal' => $deal->id]))->assertSee('Send agreement');
+
+        $deal->forceDelete();
+        $this->assertSame('sent', $this->submit($this->ratedPlace(3.8) + ['send_agreement' => '1'])->agreement_status);
+    }
+
+    public function test_no_rating_and_no_answer_sends_nothing(): void
+    {
+        $this->signIn();
+        $this->assertNull($this->submit([])->agreement_status);
+        $this->get(route('portal.deals.create'))->assertSee('id="agreementPopup"', false);
+    }
+
+    public function test_signed_without_documents_still_asks_for_them_and_sends_them_later(): void
+    {
+        $deal = $this->signedDeal();
+        $this->artisan('portal:check-agreements')->assertSuccessful();
+        $deal->refresh();
+
+        $this->assertSame('app_signed', $deal->stage);
+        $this->assertTrue($deal->isWaitingOnAffiliate());
+        $this->get(route('portal.deals.index', ['deal' => $deal->id]))->assertSee('Upload missing docs')->assertDontSee('All required documents received');
+
+        \Illuminate\Support\Facades\Storage::fake(config('affiliate-portal.disk'));
+        foreach (['owner_id' => 1, 'bank' => 3, 'processing' => 3] as $category => $n) {
+            while ($n--) {
+                app(\App\Services\AffiliatePortal\DealService::class)->addDocument($deal, $category, \Illuminate\Http\UploadedFile::fake()->createWithContent('f.pdf', '%PDF x'));
+            }
+        }
+        $this->post(route('portal.deals.submit', $deal))->assertSessionHas('success');
+
+        $deal->refresh()->load('documents');
+        $this->assertSame('app_signed', $deal->stage);
+        $this->assertTrue($deal->documents->every(fn($d) => $d->pipedrive_file_id !== null));
+        $this->assertFalse($deal->isWaitingOnAffiliate());
+        $this->assertSame(1, $this->stageMoves());
+    }
+
+    public function test_a_deal_dps_took_further_or_closed_is_not_moved_back(): void
+    {
+        $this->stageId = 78;
+        $deal = $this->signedDeal();
+        $this->artisan('portal:check-agreements');
+        $this->assertNotNull($deal->fresh()->agreement_moved_at);
+
+        $this->stageId = 77;
+        $this->dealStatus = 'lost';
+        $deal->forceFill(['agreement_moved_at' => null])->save();
+        $this->artisan('portal:check-agreements');
+
+        $this->assertSame(0, $this->stageMoves());
+        $this->assertSame('referred', $deal->fresh()->stage);
     }
 
     public function test_a_refused_agreement_shows_resend_and_resending_works(): void
@@ -211,7 +306,7 @@ class DealAgreementTest extends PortalTestCase
         $this->get(route('portal.deals.index', ['deal' => $deal->id]))->assertOk()->assertDontSee('Send agreement');
     }
 
-    public function test_cards_say_where_the_deal_came_from(): void
+    public function test_the_deal_panel_says_where_the_deal_came_from(): void
     {
         $account = $this->signIn();
         $this->assertSame('Submitted by you', $this->makeDeal($account)->origin()[0]);
@@ -223,7 +318,9 @@ class DealAgreementTest extends PortalTestCase
         $this->application($account->affiliate_id)->forceFill(['pipedrive_deal_id' => 77])->save();
         $this->assertSame('Via your link', $imported->fresh()->origin()[0]);
 
-        $this->get(route('portal.deals.index'))->assertOk()->assertSee('Submitted by you')->assertSee('Via your link')->assertDontSee('Added by DPS');
+        // In the panel only, not on the cards
+        $this->get(route('portal.deals.index', ['deal' => $imported->id]))->assertOk()->assertSee('Via your link')->assertDontSee('Submitted by you');
+        $this->get(route('portal.deals.index'))->assertOk()->assertDontSee('Via your link')->assertDontSee('Submitted by you');
     }
 
     public function test_an_application_whose_agreement_failed_can_be_resent(): void
