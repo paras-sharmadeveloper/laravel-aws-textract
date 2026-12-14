@@ -78,8 +78,8 @@
             </div>
             <div class="portal-hello">Hey {{ $account->firstName() }}!</div>
             @if (view()->exists('affiliate-portal.deals.create'))
-                <a href="{{ route('portal.deals.create') }}" class="portal-cta" @if ($submitting) aria-current="page" @endif title="Submit a deal">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg><span>Submit a deal</span>
+                <a href="{{ route('portal.deals.create') }}" class="portal-cta" @if ($submitting) aria-current="page" @endif title="Submit a Referral">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg><span>Submit a Referral</span>
                 </a>
             @endif
 
